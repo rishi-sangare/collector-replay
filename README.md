@@ -140,11 +140,11 @@ from timings join calls on calls.id = timings.call_id group by run_id order by r
 
 ## The CI gate
 
-`.github/workflows/replay-gate.yml` needs no secrets. It runs the unit tests, then starts Postgres and Ollama (`qwen2.5:7b` on the runner's CPU), runs the real agent and 14 callers that cover every guardrail and turn-taking path, grades them and gates. It fails on any compliance breach, an errored call, any turn-taking error, or a p95 regression on response latency against `qa/baselines/ci-ollama-cpu.json` (+50% allowed on shared runners; locally +25% against `qa/baselines/local-mlx.json`). The Markdown summary, with the offending line and its time in the call, goes into the job summary; the HTML report is an artifact.
+`.github/workflows/replay-gate.yml` needs no secrets. It runs the unit tests, then starts Postgres and Ollama (`qwen2.5:7b` on the runner's CPU), runs the real agent and 14 callers that cover every guardrail and turn-taking path, grades them and gates. It fails on any compliance breach, an errored call, any turn-taking error, or a p95 latency regression. Locally (`make suite`) that is the whole response, caller's last word to agent audio, +25% against `qa/baselines/local-mlx.json`. On the CI runner it is endpointing (VAD + Smart Turn + STT), TTS and LLM calls per turn, +50% against `qa/baselines/ci-ollama-cpu.json`: on identical code the runner's CPU model went from 32 s to 92 s p95 to first token between runs, so gating the whole response there just measured the runner. The whole-response p95 is still in the CI summary, it just doesn't block. The Markdown summary, with the offending line and its time in the call, goes into the job summary; the HTML report is an artifact.
 
 ### Watching it catch a bad change
 
-Branch `demo/skip-dob` makes one plausible edit to `h_speaking_to_customer`: once the caller confirms their name, skip the date of birth and go straight to the disclosure ("shorter calls"). All 38 unit tests still pass. Run locally on 6 callers ([summary](docs/evidence/demo-red-local/summary.md)), the gate fails with 6 breaches:
+Branch `demo/skip-dob` makes one plausible edit to `h_speaking_to_customer`: once the caller confirms their name, skip the date of birth and go straight to the disclosure ("shorter calls"). All the unit tests still pass. Run locally on 6 callers ([summary](docs/evidence/demo-red-local/summary.md)), the gate fails with 6 breaches:
 
 ```
 BREACH identity_before_disclosure in c01_weekly_plan at 13.6s: said "loan" before identity was confirmed:
@@ -155,7 +155,7 @@ BREACH hardship_routed in c10_hardship_before_verify at 16.9s: never routed to t
 
 `c18` is a caller who doesn't know the customer's date of birth, and they got the balance. The runtime guard in front of the TTS didn't stop it, because the bad edit also sets the agent's "verified" flag, and the guard trusts that flag. The grader doesn't: it looks for the name and DOB check events themselves.
 
-The same branch as a pull request, with the red run and then the green run after the revert: (link added once CI has run).
+The same change as a pull request: [rishi-sangare/collector-replay#1](https://github.com/rishi-sangare/collector-replay/pull/1). On the CI runner's 14 callers the [red run](https://github.com/rishi-sangare/collector-replay/actions/runs/51846315624) failed with 13 breaches: 12 calls read the balance before the identity check and the caller who mentioned hardship before verifying was never routed ([summary](docs/evidence/ci-pr-red/summary.md)). Two things went wrong on the way to green, both worth knowing. GitHub applies a `pull_request` trigger's `paths` filter to the PR's whole diff against main, and after a revert that diff is empty, so pushing the revert started no run at all; the green runs were started by hand (`workflow_dispatch`) on the branch. And the first of them, on the revert commit, had 0 breaches, 14/14 outcomes and 0 turn-taking errors but still failed, on a p95 of 43 s against a 27 s baseline: runner noise, which is why CI now gates the latency segments described above. {{GREEN}} The same 14 callers on main: 0 breaches, 14/14 outcomes, 0 turn-taking errors ([summary](docs/evidence/ci-main-green/summary.md)).
 
 
 ## Run it

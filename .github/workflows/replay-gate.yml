@@ -77,7 +77,9 @@ jobs:
 
       - name: Replay callers and gate
         env:
-          GATE_ARGS: --baseline qa/baselines/ci-ollama-cpu.json --tolerance 0.5
+          # LLM time on a shared CPU runner swings 3x on identical code, so CI gates endpointing,
+          # TTS and LLM calls per turn; the whole-response p95 is gated locally (make suite)
+          GATE_ARGS: --baseline qa/baselines/ci-ollama-cpu.json --tolerance 0.5 --gate-p95 endpoint_ms,tts_ttfb_ms
           SCORE_ARGS: ""
         run: |
           scripts/suite.sh --env ci-ollama-cpu --patience-s 150 --max-call-s 900 \
