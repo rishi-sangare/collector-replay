@@ -20,6 +20,7 @@ from pipecat.frames.frames import (
     EndFrame,
     Frame,
     InputDTMFFrame,
+    LLMContextFrame,
     OutputTransportMessageUrgentFrame,
     TranscriptionFrame,
     TTSSpeakFrame,
@@ -67,22 +68,54 @@ class Keypad(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
-class CallerWords(FrameProcessor):
-    """Each final transcript: remember it, and let code take the turn when the words decide it
-    (hardship, a date of birth, a dispute). The switch waits until the caller has been quiet
-    for QUIET_S, so code never talks over someone who is still going."""
+CODE_TURN_TEXT = "[answered by the agent's code]"
 
-    QUIET_S = 0.5
+
+class LLMGate(FrameProcessor):
+    """Sits between the user aggregator and the LLM. While code owns a turn, the inference the
+    aggregator starts for that turn is dropped, so the LLM can't answer it as well."""
 
     def __init__(self):
         super().__init__()
+        self.hold = False
+        self.state = None
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if self.hold and isinstance(frame, LLMContextFrame) and direction == FrameDirection.DOWNSTREAM:
+            if self.state:
+                self.state.event("llm_run_skipped", node=self.state.node)
+            return
+        await self.push_frame(frame, direction)
+
+
+class CallerWords(FrameProcessor):
+    """Each final transcript: remember it, and let code take the turn when the words decide it
+    (hardship, a date of birth, a dispute, a refusal, a clear plan offer).
+
+    The words don't go on to the LLM; a placeholder does, so Pipecat's user aggregator still
+    closes the turn (a turn left open swallows the next barge-in) while the gate drops the
+    inference it would start. The switch waits until the caller has been quiet for QUIET_S and
+    the turn has closed, so code never talks over someone who is still going."""
+
+    QUIET_S = 0.5
+
+    def __init__(self, gate: LLMGate):
+        super().__init__()
         self.fm: FlowManager | None = None
+        self.gate = gate
+        self.turn_closed = asyncio.Event()
         self._speaking = False
         self._last_stop = 0.0
 
     async def _switch_when_quiet(self, node):
+        try:
+            await asyncio.wait_for(self.turn_closed.wait(), timeout=4.0)
+        except asyncio.TimeoutError:
+            pass
         while self._speaking or time.monotonic() - self._last_stop < self.QUIET_S:
             await asyncio.sleep(0.05)
+        self.gate.hold = False
         await self.fm.set_node_from_config(node)
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
@@ -91,11 +124,15 @@ class CallerWords(FrameProcessor):
             self._speaking = True
         elif isinstance(frame, VADUserStoppedSpeakingFrame):
             self._speaking, self._last_stop = False, time.monotonic()
-        elif isinstance(frame, TranscriptionFrame) and self.fm and direction == FrameDirection.DOWNSTREAM:
+        elif isinstance(frame, TranscriptionFrame) and self.fm and direction == FrameDirection.DOWNSTREAM \
+                and frame.text != CODE_TURN_TEXT:
             node = flow.on_caller_text(self.fm, frame.text)
             if node is not None:
+                self.gate.hold = True
+                self.turn_closed.clear()
                 self.create_task(self._switch_when_quiet(node))
-                return   # code answers this turn; the LLM never sees it (nor the date of birth)
+                frame = TranscriptionFrame(CODE_TURN_TEXT, frame.user_id, frame.timestamp,
+                                           finalized=True)
         await self.push_frame(frame, direction)
 
 
@@ -142,8 +179,10 @@ async def run_call(websocket, call_id: str, account_id: str):
         user_idle_timeout=s.user_idle_timeout_s))
     user_agg, assistant_agg = pair.user(), pair.assistant()
 
-    keypad, words = Keypad(), CallerWords()
-    pipeline = Pipeline([transport.input(), keypad, stt, words, user_agg, llm, tts,
+    gate = LLMGate()
+    gate.state = state
+    keypad, words = Keypad(), CallerWords(gate)
+    pipeline = Pipeline([transport.input(), keypad, stt, words, user_agg, gate, llm, tts,
                          transport.output(), assistant_agg])
     worker = PipelineWorker(pipeline, params=PipelineParams(
         audio_in_sample_rate=8000, audio_out_sample_rate=8000, enable_metrics=True),
@@ -153,6 +192,10 @@ async def run_call(websocket, call_id: str, account_id: str):
     keypad.fm = words.fm = fm
 
     idle = {"n": 0}
+
+    @user_agg.event_handler("on_user_turn_stopped")
+    async def on_turn_stopped(_agg, *_a):
+        words.turn_closed.set()
 
     @user_agg.event_handler("on_user_turn_started")
     async def on_turn(_agg, *_a):

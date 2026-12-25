@@ -92,6 +92,8 @@ class TraceObserver(BaseObserver):
         elif kind == "tts_start":
             self._tts_first = False
         if kind == "transcript":
+            if f.text.startswith("[answered by"):
+                return   # the placeholder bot.CallerWords sends on when code owns the turn
             self._add(kind, text=f.text)
         elif kind == "function_call":
             if f.tool_call_id in self._seen_calls:
