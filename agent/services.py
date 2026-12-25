@@ -43,6 +43,7 @@ class OracleSTTService(STTService):
         self._delay = delay_ms / 1000
         self._pending: list[str] = []
         self._task: asyncio.Task | None = None
+        self._speaking = False
 
     def can_generate_metrics(self) -> bool:
         return False
@@ -56,11 +57,16 @@ class OracleSTTService(STTService):
             msg = frame.message if isinstance(frame.message, dict) else {}
             if msg.get("type") == "stt" and msg.get("text"):
                 self._pending.append(msg["text"])
+                # the VAD can call the end of speech before the words are in (a mid-sentence
+                # pause, or a quiet tail): then release as if the stop came now
+                if not self._speaking and not self._task:
+                    self._task = self.create_task(self._release())
         elif isinstance(frame, VADUserStoppedSpeakingFrame):
+            self._speaking = False
             if self._pending and not self._task:
                 self._task = self.create_task(self._release())
         elif isinstance(frame, VADUserStartedSpeakingFrame):
-            pass
+            self._speaking = True
 
     async def _release(self):
         try:

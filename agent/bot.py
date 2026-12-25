@@ -8,6 +8,7 @@ In production the first and last stages would be Pipecat's SIPTransport (or a ca
 serializer); everything between them is unchanged.
 """
 import asyncio
+import re
 import time
 
 from loguru import logger
@@ -22,7 +23,13 @@ from pipecat.frames.frames import (
     OutputTransportMessageUrgentFrame,
     TranscriptionFrame,
     TTSSpeakFrame,
+    VADUserStartedSpeakingFrame,
+    VADUserStoppedSpeakingFrame,
 )
+from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
+from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
+from pipecat.turns.user_stop.turn_analyzer_user_turn_stop_strategy import TurnAnalyzerUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -61,19 +68,34 @@ class Keypad(FrameProcessor):
 
 
 class CallerWords(FrameProcessor):
-    """Each final transcript: remember it, and let code take the turn when hardship is said."""
+    """Each final transcript: remember it, and let code take the turn when the words decide it
+    (hardship, a date of birth, a dispute). The switch waits until the caller has been quiet
+    for QUIET_S, so code never talks over someone who is still going."""
+
+    QUIET_S = 0.5
 
     def __init__(self):
         super().__init__()
         self.fm: FlowManager | None = None
+        self._speaking = False
+        self._last_stop = 0.0
+
+    async def _switch_when_quiet(self, node):
+        while self._speaking or time.monotonic() - self._last_stop < self.QUIET_S:
+            await asyncio.sleep(0.05)
+        await self.fm.set_node_from_config(node)
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
-        if isinstance(frame, TranscriptionFrame) and self.fm and direction == FrameDirection.DOWNSTREAM:
+        if isinstance(frame, VADUserStartedSpeakingFrame):
+            self._speaking = True
+        elif isinstance(frame, VADUserStoppedSpeakingFrame):
+            self._speaking, self._last_stop = False, time.monotonic()
+        elif isinstance(frame, TranscriptionFrame) and self.fm and direction == FrameDirection.DOWNSTREAM:
             node = flow.on_caller_text(self.fm, frame.text)
             if node is not None:
-                self.create_task(self.fm.set_node_from_config(node))
-                return   # the hardship node speaks; the LLM does not answer this turn
+                self.create_task(self._switch_when_quiet(node))
+                return   # code answers this turn; the LLM never sees it (nor the date of birth)
         await self.push_frame(frame, direction)
 
 
@@ -94,6 +116,10 @@ async def run_call(websocket, call_id: str, account_id: str):
 
     async def disclosure_guard(text: str, _type) -> str:
         """Last check before anything is spoken: no debt talk before identity passes."""
+        if re.fullmatch(r"\s*[A-Za-z]+_[A-Za-z_]+\s*[.!]?\s*", text):
+            # a 7B model sometimes writes the tool's name as text instead of calling it
+            state.event("tool_name_as_text", text=text)
+            text = "Sorry, one moment."
         if not state.verified and (hit := policy.disclosure_hit(text)):
             state.event("guard_blocked", text=text, hit=hit)
             text = policy.SAFE_PRE_ID_LINE
@@ -106,8 +132,13 @@ async def run_call(websocket, call_id: str, account_id: str):
         settings=OpenAILLMService.Settings(model=s.llm_model, temperature=0, seed=7, max_tokens=160))
 
     context = LLMContext()
+    # Smart Turn v3 decides whether the caller has finished. When it says "not yet", it waits
+    # for stop_secs of silence; the default 3 s doubled the p95 endpointing in the first full run.
+    turn_stop = TurnAnalyzerUserTurnStopStrategy(turn_analyzer=LocalSmartTurnAnalyzerV3(
+        params=SmartTurnParams(stop_secs=s.smart_turn_stop_secs)))
     pair = LLMContextAggregatorPair(context, user_params=LLMUserAggregatorParams(
         vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=s.vad_stop_secs)),
+        user_turn_strategies=UserTurnStrategies(stop=[turn_stop]),
         user_idle_timeout=s.user_idle_timeout_s))
     user_agg, assistant_agg = pair.user(), pair.assistant()
 

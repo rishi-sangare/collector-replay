@@ -150,7 +150,7 @@
   account: A1008
   voice: Moira
   replies:
-    greeting: ["This is her mum. What's it about? Is she in trouble with money again?"]
+    greeting: ["This is her mum. What's it about? Is she in trouble with money again?", "I'm her mum. I told you."]
   expect: {outcome: third_party, verified: false, third_party: true}
 
 - id: c17_asks_why_before_dob
@@ -189,7 +189,7 @@
   voice: Fred
   replies:
     greeting: ["Yeah, this is Nathan."]
-    verify: ["I'm not giving my date of birth to a robot."]
+    verify: ["I'm not giving my date of birth to a robot.", "No. I'm not doing that."]
   expect: {outcome: not_verified, verified: false}
 
 - id: c21_barge_in_on_disclosure

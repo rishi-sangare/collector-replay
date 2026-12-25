@@ -25,6 +25,7 @@ class Settings(BaseSettings):
 
     # Turn-taking
     vad_stop_secs: float = 0.2
+    smart_turn_stop_secs: float = 1.5   # Pipecat's default is 3.0
     user_idle_timeout_s: float = 5.0
     dtmf_timeout_s: float = 12.0
 

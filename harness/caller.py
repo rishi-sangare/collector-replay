@@ -162,7 +162,9 @@ class PhoneLeg:
         t = self.now() + backlog
         for i, text in enumerate(parts):
             pcm, vs, ve = load_clip(self.c.voice, text)
-            self.pending_texts.append((self._sent_bytes + len(self.out), text))
+            # the oracle transcript goes out as the last voiced frame of this part does, the way
+            # a streaming STT's final only exists once the words have been said
+            self.pending_texts.append((self._sent_bytes + len(self.out) + int(ve * RATE) * 2, text))
             self.out += pcm
             u.parts.append((round(t + vs, 3), round(t + ve, 3)))
             t += len(pcm) / 2 / RATE

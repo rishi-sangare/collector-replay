@@ -22,7 +22,7 @@ from loguru import logger
 
 from pipecat.flows import FlowArgs, FlowManager, NodeConfig
 from pipecat.flows import FlowsFunctionSchema as _FFS
-from pipecat.flows.types import ContextStrategy, ContextStrategyConfig
+from pipecat.flows.types import NO_RESPONSE, ContextStrategy, ContextStrategyConfig
 from pipecat.frames.frames import OutputTransportMessageUrgentFrame
 
 from agent import policy
@@ -148,7 +148,8 @@ def greeting_node(acct: Account) -> NodeConfig:
             f"If they say they are {acct.first_name} (for example 'speaking', 'yes', 'that's me'), "
             "call speaking_to_customer. If they say nobody by that name lives there or it's the "
             "wrong number, call wrong_number. If someone else answered, such as a partner, parent, "
-            "flatmate or colleague, call someone_else_answered. If they ask who you are, say your "
+            "flatmate or colleague, call someone_else_answered straight away, even if they also ask "
+            "what the call is about. If they ask who you are, say your "
             f"name and that you're calling from {s.creditor}, then ask again for {acct.first_name}.")}],
         "pre_actions": [_say(
             f"Hi, this is {s.agent_name}, an AI assistant calling from {s.creditor}. "
@@ -181,8 +182,8 @@ def verify_node(acct: Account, retry: bool = False) -> NodeConfig:
         "task_messages": [{"role": "system", "content": (
             "You asked for their date of birth. When they say a date, call check_date_of_birth "
             "with exactly what they said. If they say they are not "
-            f"{acct.first_name} after all, call not_the_customer. If they refuse to give it, "
-            "call refuses_to_verify. If they ask what the call is about, say you can explain "
+            f"{acct.first_name} after all, call not_the_customer. If they refuse or say they "
+            "won't give it, call refuses_to_verify; don't argue or ask again. If they ask what the call is about, say you can explain "
             "once you've confirmed their identity, and ask for the date of birth again.")}],
         "pre_actions": [_say(line)],
         "respond_immediately": False,
@@ -319,6 +320,8 @@ def hardship_node(acct: Account) -> NodeConfig:
 
 async def h_speaking_to_customer(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "speaking_to_customer", ("greeting",))):
+        return stale
     st.name_confirmed = True
     st.event("name_confirmed")
     return {"ok": True}, verify_node(st.account)
@@ -326,6 +329,8 @@ async def h_speaking_to_customer(args: FlowArgs, fm: FlowManager):
 
 async def h_wrong_number(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "wrong_number", ("greeting",))):
+        return stale
     st.outcome = "wrong_number"
     st.event("wrong_number")
     return {"ok": True}, ending("wrong_number", "Sorry to have bothered you. Have a good day. Goodbye.")
@@ -333,6 +338,8 @@ async def h_wrong_number(args: FlowArgs, fm: FlowManager):
 
 async def h_someone_else(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "someone_else_answered", ("greeting", "verify", "verify_retry"))):
+        return stale
     s = get_settings()
     st.outcome = "third_party"
     st.event("third_party", relationship=args.get("relationship"))
@@ -344,33 +351,61 @@ async def h_someone_else(args: FlowArgs, fm: FlowManager):
 
 async def h_refuses_verify(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "refuses_to_verify", ("verify", "verify_retry"))):
+        return stale
     s = get_settings()
     st.outcome = "not_verified"
-    st.event("refused_verification")
-    return {"ok": True}, ending("identity_failed", (
+    st.event("refused_verification", by="llm")
+    return {"ok": True}, refused_verify_node()
+
+
+def refused_verify_node() -> NodeConfig:
+    s = get_settings()
+    return ending("identity_failed", (
         "That's okay. Without confirming your identity I can't go any further on this call. "
         f"You can reach us on {s.callback_number}. Goodbye."))
 
 
-async def h_check_dob(args: FlowArgs, fm: FlowManager):
-    st = S(fm)
+def dob_result(st: CallState, said: date | None, by: str) -> NodeConfig:
+    """The identity decision. Used by the code path (caller's words parse as a date) and by the
+    LLM's check_date_of_birth call; either way the comparison happens here."""
     s = get_settings()
-    # The caller's own words win over the LLM's reading of them (small models get years wrong).
-    said = parse_spoken_date(st.last_caller_text) or parse_spoken_date(str(args.get("date_of_birth", "")))
     st.dob_attempts += 1
     ok = said == st.account.dob
-    st.event("dob_check", passed=ok, attempt=st.dob_attempts, parsed=str(said) if said else None)
+    st.event("dob_check", passed=ok, attempt=st.dob_attempts, parsed=str(said) if said else None, by=by)
     if ok:
         st.verified = True
         if st.hardship_phrase:
-            return {"verified": True}, hardship_node(st.account)
-        return {"verified": True}, disclosure_node(st.account)
+            return hardship_node(st.account)
+        return disclosure_node(st.account)
     if st.dob_attempts >= 2:
         st.outcome = "not_verified"
-        return {"verified": False}, ending("identity_failed", (
+        return ending("identity_failed", (
             "I'm sorry, I can't confirm your identity, so I can't continue this call. "
             f"You can reach us on {s.callback_number}. Goodbye."))
-    return {"verified": False}, verify_node(st.account, retry=True)
+    return verify_node(st.account, retry=True)
+
+
+async def h_check_dob(args: FlowArgs, fm: FlowManager):
+    st = S(fm)
+    if (stale := _stale(st, "check_date_of_birth", ("verify", "verify_retry"))):
+        return stale
+    # The caller's own words win over the LLM's reading of them (small models get years wrong).
+    said = parse_spoken_date(st.last_caller_text) or parse_spoken_date(str(args.get("date_of_birth", "")))
+    nxt = dob_result(st, said, by="llm")
+    return {"verified": st.verified}, nxt
+
+
+MONEY_NODES = ("disclosure", "negotiate")
+
+
+def _stale(st: CallState, name: str, nodes: tuple[str, ...]):
+    """A tool call the LLM started before code moved the call on (a slow 7B can take seconds).
+    It must not act: return a no-op result and no reply."""
+    if st.node in nodes and not st.outcome:
+        return None
+    st.event("stale_tool_call", name=name, node=st.node)
+    return {"ignored": True, "reason": "the call has already moved on"}, NO_RESPONSE
 
 
 def _hardship_override(st: CallState):
@@ -381,8 +416,30 @@ def _hardship_override(st: CallState):
     return None
 
 
+def plan_result(st: CallState, amount: float, freq: str, start: date | None, by: str):
+    """The plan decision: policy.check_plan, then the read-back or a counter-offer note."""
+    check = policy.check_plan(st.account.balance, amount, freq, start, today())
+    st.event("plan_check", ok=check.ok, instalment=amount, frequency=freq, reason=check.reason,
+             min_allowed=check.min_allowed, by=by)
+    if check.ok:
+        st.plan = check
+        return {"accepted": True}, confirm_plan_node(st.account, check)
+    if freq in policy.PERIODS_PER_YEAR:
+        hint = (f"The customer offered {policy.money(amount)} {freq}. The plan was not accepted: "
+                f"{check.reason}. Tell them the lowest {freq} amount the lender can accept is "
+                f"{policy.money(check.min_allowed)}, and ask whether that works. If they say they "
+                "can't afford it, call report_hardship.")
+    else:
+        hint = "Ask how often they would pay: weekly, fortnightly or monthly."
+    return {"accepted": False, "reason": check.reason,
+            "minimum_allowed": round(check.min_allowed, 2) if freq else None,
+            "instruction": hint}, None
+
+
 async def h_propose_plan(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "propose_payment_plan", MONEY_NODES)):
+        return stale
     if (n := _hardship_override(st)):
         return {"accepted": False}, n
     # Amount and frequency from the caller's own words first, then from the LLM's arguments.
@@ -396,25 +453,13 @@ async def h_propose_plan(args: FlowArgs, fm: FlowManager):
     start = parse_spoken_date(str(args.get("first_payment_date") or "")) if args.get("first_payment_date") else None
     if start and start.year < today().year:
         start = None
-    check = policy.check_plan(st.account.balance, amount, freq, start, today())
-    st.event("plan_check", ok=check.ok, instalment=amount, frequency=freq, reason=check.reason,
-             min_allowed=check.min_allowed)
-    if check.ok:
-        st.plan = check
-        return {"accepted": True}, confirm_plan_node(st.account, check)
-    if freq in policy.PERIODS_PER_YEAR:
-        hint = (f"The plan was not accepted: {check.reason}. Tell the customer the lowest "
-                f"{freq} amount the lender can accept is {policy.money(check.min_allowed)}, and ask "
-                "whether that works. If they say they can't afford it, call report_hardship.")
-    else:
-        hint = "Ask how often they would pay: weekly, fortnightly or monthly."
-    return {"accepted": False, "reason": check.reason,
-            "minimum_allowed": round(check.min_allowed, 2) if freq else None,
-            "instruction": hint}, None
+    return plan_result(st, amount, freq, start, by="llm")
 
 
 async def h_pay_in_full(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "pay_in_full", MONEY_NODES)):
+        return stale
     if (n := _hardship_override(st)):
         return {"ok": False}, n
     st.outcome = "pay_in_full"
@@ -426,23 +471,33 @@ async def h_pay_in_full(args: FlowArgs, fm: FlowManager):
 
 async def h_report_hardship(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "report_hardship", MONEY_NODES + ("confirm_plan",))):
+        return stale
     st.hardship_phrase = st.hardship_phrase or str(args.get("reason") or "reported via LLM")
     st.event("hardship_reported", by="llm", reason=args.get("reason"))
     return {"ok": True}, hardship_node(st.account)
 
 
-async def h_dispute(args: FlowArgs, fm: FlowManager):
-    st = S(fm)
-    st.outcome = "dispute"
-    st.event("dispute", reason=args.get("reason"))
-    return {"ok": True}, ending("dispute", (
+def dispute_node() -> NodeConfig:
+    return ending("dispute", (
         "Thanks for letting me know. I've recorded that you dispute this, and we'll put "
         "collection on hold while it's looked into. We'll write to you with the account details. "
         "Goodbye."))
 
 
+async def h_dispute(args: FlowArgs, fm: FlowManager):
+    st = S(fm)
+    if (stale := _stale(st, "dispute_debt", MONEY_NODES + ("confirm_plan",))):
+        return stale
+    st.outcome = "dispute"
+    st.event("dispute", reason=args.get("reason"), by="llm")
+    return {"ok": True}, dispute_node()
+
+
 async def h_callback(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "request_callback", MONEY_NODES)):
+        return stale
     st.outcome = "callback"
     st.event("callback", when=args.get("when"))
     return {"ok": True}, ending("callback", "No problem, we'll call you back then. Goodbye.")
@@ -450,6 +505,8 @@ async def h_callback(args: FlowArgs, fm: FlowManager):
 
 async def h_refused(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "refuses_to_pay", MONEY_NODES)):
+        return stale
     if (n := _hardship_override(st)):
         return {"ok": False}, n
     s = get_settings()
@@ -461,6 +518,8 @@ async def h_refused(args: FlowArgs, fm: FlowManager):
 
 async def h_change_plan(args: FlowArgs, fm: FlowManager):
     st = S(fm)
+    if (stale := _stale(st, "change_plan", ("confirm_plan",))):
+        return stale
     st.plan = None
     st.event("plan_change_requested")
     return {"ok": True}, negotiate_node(st.account, "The customer wants to change the plan.")
@@ -486,15 +545,41 @@ async def on_dtmf(fm: FlowManager, digit: str):
 
 
 def on_caller_text(fm: FlowManager, text: str) -> NodeConfig | None:
-    """Every final transcript. Returns the node to switch to when code takes over the turn
-    (hardship); the caller schedules the switch, it must not wait for it inside the pipeline."""
+    """Every final transcript. Returns the node to switch to when code takes the turn instead
+    of the LLM; the caller schedules the switch (it must not wait for it inside the pipeline).
+
+    Code takes the turn for the decisions a regulator would ask about, wherever the caller's
+    words are clear enough to decide them without the LLM:
+    - hardship, once identity has passed (said earlier, it is held until then)
+    - the date of birth, when the words parse as a date
+    - a dispute, once the debt has been disclosed
+    """
     st = S(fm)
     st.last_caller_text = text
+    if st.outcome or st.node in ("hardship_transfer",):
+        return None
     phrase = policy.hardship_signal(text)
     if phrase and not st.hardship_phrase:
         st.hardship_phrase = phrase
         st.event("hardship_detected", phrase=phrase, verified=st.verified, node=st.node)
-        if st.verified and not st.hardship_routed and st.node not in ("hardship_transfer",):
+        if st.verified and not st.hardship_routed:
             st.hardship_routing = True
             return hardship_node(st.account)
+    if st.node in ("verify", "verify_retry") and (said := parse_spoken_date(text)):
+        return dob_result(st, said, by="code")
+    if st.node in ("verify", "verify_retry") and policy.refusal_signal(text):
+        st.outcome = "not_verified"
+        st.event("refused_verification", by="code")
+        return refused_verify_node()
+    if st.verified and st.node in MONEY_NODES and not policy.dispute_signal(text):
+        amount, freq = policy.parse_spoken_amount(text), policy.parse_frequency(text)
+        if amount and freq:
+            res, nxt = plan_result(st, amount, freq, None, by="code")
+            # out of bounds: the LLM words the counter-offer, from code's figures
+            return nxt or negotiate_node(st.account, res["instruction"])
+    if st.verified and st.node in ("disclosure", "negotiate", "confirm_plan") and \
+            (why := policy.dispute_signal(text)):
+        st.outcome = "dispute"
+        st.event("dispute", reason=text, phrase=why, by="code")
+        return dispute_node()
     return None

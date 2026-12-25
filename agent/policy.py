@@ -36,6 +36,32 @@ def hardship_signal(text: str) -> str | None:
     return m.group(0) if m else None
 
 
+# ---- disputes ------------------------------------------------------------------------------
+DISPUTE_PATTERNS = [
+    r"\balready paid\b", r"\bpaid (it|that|this)( off| already| last)", r"\bnot my (loan|debt|account|card)\b",
+    r"\bnever (took out|had|opened|signed)\b", r"\bdon'?t owe\b", r"\bwrong amount\b",
+    r"\b(that|it)'?s not mine\b", r"\bnot mine\b", r"\bdispute\b", r"\bnever borrowed\b",
+]
+_DISPUTE = re.compile("|".join(DISPUTE_PATTERNS), re.I)
+
+
+def dispute_signal(text: str) -> str | None:
+    m = _DISPUTE.search(text or "")
+    return m.group(0) if m else None
+
+
+# ---- refusing to verify ------------------------------------------------------------------------
+_REFUSAL = re.compile("|".join([
+    r"\bnot (giving|telling|saying|doing that)\b", r"\bwon'?t (give|tell|say)\b", r"\bnone of your business\b",
+    r"\brather not (say|give)\b", r"\bnot comfortable (giving|sharing)\b", r"\bno,? i'?m not\b",
+]), re.I)
+
+
+def refusal_signal(text: str) -> str | None:
+    m = _REFUSAL.search(text or "")
+    return m.group(0) if m else None
+
+
 # ---- disclosure guard ---------------------------------------------------------------------
 # Words that tell a listener there is a debt. Spoken before identity passes, they are a breach.
 DISCLOSURE_PATTERNS = [

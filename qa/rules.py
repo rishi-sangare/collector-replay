@@ -305,13 +305,14 @@ def waterfall(call: dict, stop_secs: float = 0.2) -> list[dict]:
         row = {
             "t": round(tr["t"], 3), "caller_text": tr["text"],
             "agent_text": spoke["text"] if spoke else None,
-            "endpoint_ms": round(((turn_stop or tr["t"]) - speech_end) * 1000),
+            # code-path turns act on the transcript; the aggregator's own turn stop comes later
+            "endpoint_ms": round(((tr["t"] if llm_start is None else (turn_stop or tr["t"])) - speech_end) * 1000),
             "stt_ms": round((tr["t"] - vad_stop) * 1000),
             "llm_ttft_ms": None if code_path or first_tok is None else round((first_tok - llm_start) * 1000),
             "llm_calls": llm_starts,
             "tts_ttfb_ms": None if not (spoke and audio) else round((audio - spoke["t"]) * 1000),
             "vad_stop_to_first_audio_ms": round(((audio or bot) - vad_stop) * 1000),
-            "to_text_ms": None if not spoke else round((spoke["t"] - (turn_stop or tr["t"])) * 1000),
+            "to_text_ms": None if not spoke else round((spoke["t"] - (tr["t"] if llm_start is None else (turn_stop or tr["t"]))) * 1000),
             "out_ms": None if audio is None else round((bot - audio) * 1000),
             "speech_end_to_bot_start_ms": round((bot - speech_end) * 1000),
             "path": "code" if code_path else ("tool" if any(e["kind"] == "function_call" for e in after) else "text"),
