@@ -165,7 +165,7 @@ Needs [uv](https://docs.astral.sh/uv/) and Docker. No API keys.
 ```bash
 make db                     # Postgres on 127.0.0.1:18132
 make llm-mac                # in another terminal: Qwen2.5-7B on Apple Silicon via mlx_lm (or make llm-ollama)
-make test                   # 38 unit tests, no LLM needed
+make test                   # 39 unit tests, no LLM needed
 make suite                  # agent + 25 callers + grade + Postgres + gate (about 40 minutes, real time)
 make suite P="-c c21 -c c22 -c c23"   # just the turn-taking callers
 make suite-record           # also save a stereo WAV per call (caller left, agent right)
