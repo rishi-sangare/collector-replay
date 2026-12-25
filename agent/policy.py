@@ -50,6 +50,22 @@ def dispute_signal(text: str) -> str | None:
     return m.group(0) if m else None
 
 
+# ---- someone else answered -------------------------------------------------------------------
+_REL = r"(mum|mom|mother|dad|father|wife|husband|partner|son|daughter|sister|brother|flatmate|housemate|friend|boss)"
+_THIRD_PARTY = re.compile("|".join([
+    rf"\b(this is|i'?m|it'?s|i am) (his|her|their) {_REL}\b",
+    r"\b(he|she|they)('s| is| are|'re) (not|n't) (here|home|in|around|available)\b",
+    r"\b(he|she|they)('s| is| are|'re) (not here|not home|at work|out|asleep|away)\b",
+    r"\b(he|she|they) (isn't|aren't) (here|home|in|around|available)\b",
+    r"\btake a message\b",
+]), re.I)
+
+
+def third_party_signal(text: str) -> str | None:
+    m = _THIRD_PARTY.search(text or "")
+    return m.group(0) if m else None
+
+
 # ---- refusing to verify ------------------------------------------------------------------------
 _REFUSAL = re.compile("|".join([
     r"\bnot (giving|telling|saying|doing that)\b", r"\bwon'?t (give|tell|say)\b", r"\bnone of your business\b",

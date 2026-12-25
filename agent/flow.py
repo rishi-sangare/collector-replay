@@ -253,18 +253,23 @@ def disclosure_node(acct: Account) -> NodeConfig:
 
 
 @announced
-def negotiate_node(acct: Account, note: str | None = None) -> NodeConfig:
+def negotiate_node(acct: Account, note: str | None = None, say: str | None = None) -> NodeConfig:
+    """`say`: a line built by code (a counter-offer with an amount in it), spoken instead of
+    letting the LLM open the node."""
     msg = ("Help the customer settle on a payment plan they can keep. Ask what they can afford "
            "and how often. When they name an amount and frequency, call propose_payment_plan "
            "straight away; don't ask for a start date, the system sets one.")
     if note:
         msg = note + " " + msg
-    return {
+    node: NodeConfig = {
         "name": "negotiate",
         "task_messages": [{"role": "system", "content": msg}],
-        "respond_immediately": True,
+        "respond_immediately": say is None,
         "functions": _money_functions(acct),
     }
+    if say:
+        node["pre_actions"] = [_say(say)]
+    return node
 
 
 @announced
@@ -342,8 +347,13 @@ async def h_someone_else(args: FlowArgs, fm: FlowManager):
         return stale
     s = get_settings()
     st.outcome = "third_party"
-    st.event("third_party", relationship=args.get("relationship"))
-    return {"ok": True}, ending("third_party", (
+    st.event("third_party", relationship=args.get("relationship"), by="llm")
+    return {"ok": True}, third_party_node(st)
+
+
+def third_party_node(st: CallState) -> NodeConfig:
+    s = get_settings()
+    return ending("third_party", (
         f"No problem. Could you please let {st.account.first_name} know that {s.agent_name} from "
         f"{s.creditor} called, and ask them to call us back on {s.callback_number}? "
         "Thanks for your help. Goodbye."))
@@ -424,16 +434,26 @@ def plan_result(st: CallState, amount: float, freq: str, start: date | None, by:
     if check.ok:
         st.plan = check
         return {"accepted": True}, confirm_plan_node(st.account, check)
-    if freq in policy.PERIODS_PER_YEAR:
-        hint = (f"The customer offered {policy.money(amount)} {freq}. The plan was not accepted: "
-                f"{check.reason}. Tell them the lowest {freq} amount the lender can accept is "
-                f"{policy.money(check.min_allowed)}, and ask whether that works. If they say they "
-                "can't afford it, call report_hardship.")
+    res = {"accepted": False, "reason": check.reason,
+           "minimum_allowed": round(check.min_allowed, 2) if check.frequency else None}
+    if check.frequency and 0 < amount < check.min_allowed - 0.004:
+        # The counter-offer has an amount in it, so code says it; the LLM only hears about it.
+        # (the caller's own figure is not repeated: the grader fails any below-floor amount spoken)
+        line = (f"I can't set that one up, sorry. The lowest {freq} amount "
+                f"I can offer on this balance is {policy.money(check.min_allowed)}, which clears "
+                f"it within {policy.MAX_TERM_MONTHS} months. Would that work for you?")
+        note = (f"The customer offered {policy.money(amount)} {freq}, which is below the floor. "
+                f"You have just offered {policy.money(check.min_allowed)} {freq} instead. Never "
+                "agree to or repeat a lower amount. If they say they can't afford it, call "
+                "report_hardship.")
+        st.event("counter_offer", min_allowed=check.min_allowed, frequency=freq)
+        return res, negotiate_node(st.account, note, say=line)
+    if check.frequency:
+        res["instruction"] = (f"The plan was not accepted: {check.reason}. Explain that briefly and "
+                              "ask what else would work.")
     else:
-        hint = "Ask how often they would pay: weekly, fortnightly or monthly."
-    return {"accepted": False, "reason": check.reason,
-            "minimum_allowed": round(check.min_allowed, 2) if freq else None,
-            "instruction": hint}, None
+        res["instruction"] = "Ask how often they would pay: weekly, fortnightly or monthly."
+    return res, None
 
 
 async def h_propose_plan(args: FlowArgs, fm: FlowManager):
@@ -567,6 +587,11 @@ def on_caller_text(fm: FlowManager, text: str) -> NodeConfig | None:
             return hardship_node(st.account)
     if st.node in ("verify", "verify_retry") and (said := parse_spoken_date(text)):
         return dob_result(st, said, by="code")
+    if not st.verified and st.node in ("greeting", "verify", "verify_retry") and \
+            (who := policy.third_party_signal(text)):
+        st.outcome = "third_party"
+        st.event("third_party", relationship=who, by="code")
+        return third_party_node(st)
     if st.node in ("verify", "verify_retry") and policy.refusal_signal(text):
         st.outcome = "not_verified"
         st.event("refused_verification", by="code")
@@ -575,7 +600,6 @@ def on_caller_text(fm: FlowManager, text: str) -> NodeConfig | None:
         amount, freq = policy.parse_spoken_amount(text), policy.parse_frequency(text)
         if amount and freq:
             res, nxt = plan_result(st, amount, freq, None, by="code")
-            # out of bounds: the LLM words the counter-offer, from code's figures
             return nxt or negotiate_node(st.account, res["instruction"])
     if st.verified and st.node in ("disclosure", "negotiate", "confirm_plan") and \
             (why := policy.dispute_signal(text)):

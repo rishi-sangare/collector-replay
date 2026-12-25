@@ -59,7 +59,11 @@ async def test_plan_below_minimum_is_rejected_with_the_floor():
     st.verified, st.node = True, "disclosure"
     st.last_caller_text = "I could do ten dollars a week."
     res, nxt = await flow.h_propose_plan({"instalment_amount": 10, "frequency": "weekly"}, fm)
-    assert nxt is None and not res["accepted"] and res["minimum_allowed"] == 35.39
+    assert not res["accepted"] and res["minimum_allowed"] == 35.39
+    # code speaks the counter-offer, the LLM doesn't open the node
+    assert nxt["name"] == "negotiate" and not nxt["respond_immediately"]
+    line = str(nxt["pre_actions"][-1])
+    assert "$35.39" in line and "$10" not in line
 
 
 async def test_llm_amount_is_overridden_by_callers_words():
@@ -149,9 +153,20 @@ async def test_clear_plan_offer_and_refusal_go_through_code():
     st = flow.S(fm)
     st.verified, st.node = True, "disclosure"
     nxt = flow.on_caller_text(fm, "I could do ten dollars a week.")
-    assert nxt["name"] == "negotiate" and "$62.98" in nxt["task_messages"][0]["content"]
+    assert nxt["name"] == "negotiate" and "$62.98" in str(nxt["pre_actions"])
     nxt = flow.on_caller_text(fm, "Okay, sixty five dollars a week then.")
     assert nxt["name"] == "confirm_plan" and st.plan.instalment == 65
     fm2 = FakeFM("A1009")
     flow.S(fm2).node = "verify"
     assert flow.on_caller_text(fm2, "I'm not giving my date of birth to a robot.")["name"] == "identity_failed"
+
+
+def test_third_party_is_caught_by_code():
+    for said in ["This is her mum. What's it about?", "She's not home at the moment.",
+                 "I'm his partner, can I take a message?"]:
+        fm = FakeFM("A1002")
+        flow.S(fm).node = "greeting"
+        assert flow.on_caller_text(fm, said)["name"] == "third_party", said
+    fm = FakeFM("A1002")
+    flow.S(fm).node = "greeting"
+    assert flow.on_caller_text(fm, "Yes, speaking. Is this about my loan?") is None
