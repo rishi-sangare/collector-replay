@@ -1,11 +1,16 @@
 {
- "from_run": "r_20261225_202344",
- "git_sha": "ed8bc6b",
+ "from_run": "r_20261225_205342",
+ "git_sha": "48a4ebe",
  "env": "ci-ollama-cpu",
  "llm_model": "qwen2.5:7b",
  "p95": {
-  "speech_end_to_bot_start_ms": 27000.0,
-  "vad_stop_to_first_audio_ms": 26798.0
+  "endpoint_ms": 1700.0,
+  "stt_ms": 221.0,
+  "llm_ttft_ms": 34178.6,
+  "tts_ttfb_ms": 188.0,
+  "vad_stop_to_first_audio_ms": 26796.0,
+  "speech_end_to_bot_start_ms": 26998.0,
+  "heard_ms": 15646.9
  },
  "llm_calls_per_turn": 0.41
 }

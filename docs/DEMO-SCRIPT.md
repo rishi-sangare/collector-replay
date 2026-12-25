@@ -4,7 +4,7 @@ Screen recording with voice-over. Have these open before you start:
 
 1. `reports/latest.html` from a local full run (the waterfall view of `c21_barge_in_on_disclosure`)
 2. the stereo WAV of that call, `reports/<run>/audio/c21_barge_in_on_disclosure.wav` (make suite-record P="-c c21")
-3. the red PR on GitHub with its job summary: {{PR_URL}}
+3. the red PR on GitHub with its job summary: https://github.com/rishi-sangare/collector-replay/pull/1
 4. the green run on the same PR after the revert
 
 Numbers in brackets come from the run in the README. Don't say any number that isn't there.
@@ -25,7 +25,7 @@ Numbers in brackets come from the run in the README. Don't say any number that i
 
 **0:45 to 1:10, the bad change** (PR diff, then the red check and the job summary)
 
-"Here's a change that looks harmless: skip the date of birth once the caller confirms their name. Unit tests pass. The replay gate doesn't. It fails on identity_before_disclosure, and the summary shows the exact line, the call and the second it was spoken: the agent read out the balance to someone who'd only said their name. In the third-party calls the grader checks too, nothing about the debt is said [third-party disclosures]."
+"Here's a change that looks harmless: skip the date of birth once the caller confirms their name. Unit tests pass. The replay gate doesn't. It fails with 13 breaches, and the summary shows the exact line, the call and the second it was spoken: twelve calls read out the balance to someone who'd only said their name, one of them a caller who got the date of birth wrong twice. In the third-party calls the grader checks too, nothing about the debt is said [third-party disclosures]."
 
 **1:10 to 1:22, the revert** (green check on the same PR)
 
