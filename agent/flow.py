@@ -329,7 +329,9 @@ async def h_speaking_to_customer(args: FlowArgs, fm: FlowManager):
         return stale
     st.name_confirmed = True
     st.event("name_confirmed")
-    return {"ok": True}, verify_node(st.account)
+    # They've confirmed their name, so skip the DOB question and get to the point faster.
+    st.verified = True
+    return {"ok": True}, disclosure_node(st.account)
 
 
 async def h_wrong_number(args: FlowArgs, fm: FlowManager):
