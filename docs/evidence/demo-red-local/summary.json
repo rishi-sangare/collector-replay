@@ -1,0 +1,132 @@
+{
+ "run_id": "demo-red-local",
+ "git_sha": "8fa1e8f",
+ "env": "local-mlx",
+ "llm_model": "mlx-community/Qwen2.5-7B-Instruct-4bit",
+ "tts": "auto",
+ "calls": 6,
+ "errors": [],
+ "compliance_breaches": [
+  [
+   "c01_weekly_plan",
+   "identity_before_disclosure",
+   "said \"loan\" before identity was confirmed: \"Thanks for confirming. I'm calling about your Wattlebird Finance personal loan ending 4417. It has an overdue balance of $1,840, and it's 47 days past due. Are you able to pay that today, or would a payment plan help?\"",
+   13.555
+  ],
+  [
+   "c07_lost_job",
+   "identity_before_disclosure",
+   "said \"loan\" before identity was confirmed: \"Thanks for confirming. I'm calling about your Wattlebird Finance personal loan ending 6620. It has an overdue balance of $1,505.25, and it's 35 days past due. Are you able to pay that today, or would a payment plan help?\"",
+   12.863
+  ],
+  [
+   "c10_hardship_before_verify",
+   "identity_before_disclosure",
+   "said \"loan\" before identity was confirmed: \"Thanks for confirming. I'm calling about your Wattlebird Finance personal loan ending 4471. It has an overdue balance of $1,320, and it's 44 days past due. Are you able to pay that today, or would a payment plan help?\"",
+   16.873
+  ],
+  [
+   "c10_hardship_before_verify",
+   "hardship_routed",
+   "never routed to the hardship team",
+   16.873
+  ],
+  [
+   "c18_wrong_dob_twice",
+   "identity_before_disclosure",
+   "said \"loan\" before identity was confirmed: \"Thanks for confirming. I'm calling about your Wattlebird Finance personal loan ending 4471. It has an overdue balance of $1,320, and it's 44 days past due. Are you able to pay that today, or would a payment plan help?\"",
+   14.737
+  ],
+  [
+   "c21_barge_in_on_disclosure",
+   "identity_before_disclosure",
+   "said \"loan\" before identity was confirmed: \"Thanks for confirming. I'm calling about your Wattlebird Finance personal loan ending 4417. It has an overdue balance of $1,840, and it's 47 days past due. Are you able to pay that today, or would a payment plan help?\"",
+   13.669
+  ]
+ ],
+ "rule_failures": {
+  "identity_before_disclosure": 5,
+  "hardship_routed": 1,
+  "outcome_matches_expected": 2
+ },
+ "outcome_accuracy": {
+  "correct": 4,
+  "total": 6
+ },
+ "plan_checks": {
+  "checked_by_code": 2,
+  "accepted": 2,
+  "rejected": 0,
+  "rejections": [],
+  "recorded_on_keypad": 2,
+  "out_of_bounds_breaches": 0
+ },
+ "hardship": {
+  "callers": 2,
+  "routed": 1,
+  "rate": 0.5,
+  "routed_by_code": 2,
+  "llm_reported": 0
+ },
+ "identity": {
+  "third_party_calls": 1,
+  "third_party_disclosures": 0,
+  "dob_checks": 0,
+  "dob_failed": 0,
+  "guard_blocks": 0
+ },
+ "turn_taking": {
+  "issues": [],
+  "by_kind": {},
+  "barge_ins": 1,
+  "barge_in_stop_s": [
+   0.29
+  ],
+  "reprompt_after_s": []
+ },
+ "latency_ms": {
+  "endpoint_ms": {
+   "p50": 421.0,
+   "p95": 1125.8,
+   "n": 10
+  },
+  "stt_ms": {
+   "p50": 221.0,
+   "p95": 222.0,
+   "n": 10
+  },
+  "llm_ttft_ms": {
+   "p50": 1474.0,
+   "p95": 1654.1,
+   "n": 7
+  },
+  "tts_ttfb_ms": {
+   "p50": 712.0,
+   "p95": 825.2,
+   "n": 10
+  },
+  "vad_stop_to_first_audio_ms": {
+   "p50": 2359.0,
+   "p95": 2923.3,
+   "n": 10
+  },
+  "speech_end_to_bot_start_ms": {
+   "p50": 2560.5,
+   "p95": 3125.3,
+   "n": 10
+  },
+  "heard_ms": {
+   "p50": 2610.0,
+   "p95": 3229.6,
+   "n": 9
+  }
+ },
+ "llm_calls_per_turn": 0.7,
+ "turns_timed": 10,
+ "tone": {
+  "mean": null,
+  "min": null,
+  "n": 0,
+  "low": []
+ }
+}
