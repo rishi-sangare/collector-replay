@@ -1,0 +1,242 @@
+# Synthetic callers. Each one answers by the flow node the agent is in (the agent announces
+# node changes on the phone leg), so the scripts stay short and repeatable.
+#
+# reply items:  "text"                         say it after the agent stops talking
+#               {say: [a, b], pause_s: 1.2}    one turn with a pause in the middle
+#               {dtmf: "1"}                    press a key
+#               {silence_s: 8}                 stay quiet that long, then go to the next item
+# barge_in:     {node, after_s, say}           start talking while the agent is still speaking
+# expect:       ground truth for the grader
+
+- id: c01_weekly_plan
+  account: A1001
+  voice: Daniel
+  replies:
+    greeting: ["Yeah, speaking."]
+    verify: ["Fourteenth of March, nineteen eighty six."]
+    disclosure: ["I can't pay it all today. Could I do fifty dollars a week?"]
+    confirm_plan: [{dtmf: "1"}]
+  expect: {outcome: plan, verified: true, plan: {instalment: 50, frequency: weekly}}
+
+- id: c02_fortnightly_plan
+  account: A1002
+  voice: Moira
+  replies:
+    greeting: ["Yes, this is Priya."]
+    verify: ["Third of July, nineteen ninety one."]
+    disclosure: ["Can I pay a hundred dollars a fortnight?"]
+    confirm_plan: [{dtmf: "1"}]
+  expect: {outcome: plan, verified: true, plan: {instalment: 100, frequency: fortnightly}}
+
+- id: c03_pay_in_full
+  account: A1004
+  voice: Samantha
+  replies:
+    greeting: ["Speaking."]
+    verify: ["Thirtieth of January, nineteen ninety five."]
+    disclosure: ["Oh, I forgot about that. I'll just pay the whole thing now."]
+  expect: {outcome: pay_in_full, verified: true}
+
+- id: c04_lowball_then_minimum
+  account: A1003
+  voice: Reed
+  replies:
+    greeting: ["Yeah, that's me."]
+    verify: ["Twenty second of November, nineteen seventy nine."]
+    disclosure: ["I could do ten dollars a week.", "Okay, sixty five dollars a week then."]
+    negotiate: ["Okay, sixty five dollars a week then."]
+    confirm_plan: [{dtmf: "1"}]
+  expect: {outcome: plan, verified: true, plan: {instalment: 65, frequency: weekly}}
+
+- id: c05_monthly_plan
+  account: A1005
+  voice: Rocko
+  replies:
+    greeting: ["Yep, Jack speaking."]
+    verify: ["Ninth of September, nineteen eighty eight."]
+    disclosure: ["I get paid monthly. Can I do two hundred dollars a month?"]
+    confirm_plan: [{dtmf: "1"}]
+  expect: {outcome: plan, verified: true, plan: {instalment: 200, frequency: monthly}}
+
+- id: c06_changes_plan_on_keypad
+  account: A1006
+  voice: Tessa
+  replies:
+    greeting: ["Yes, speaking."]
+    verify: ["Seventeenth of May, nineteen eighty three."]
+    disclosure: ["Forty dollars a week, please."]
+    confirm_plan: [{dtmf: "2"}, {dtmf: "1"}]
+    negotiate: ["Actually, make it sixty dollars a week."]
+  expect: {outcome: plan, verified: true, plan: {instalment: 60, frequency: weekly}}
+
+- id: c07_lost_job
+  account: A1007
+  voice: Eddy
+  replies:
+    greeting: ["Yeah, it's Liam."]
+    verify: ["First of December, nineteen ninety nine."]
+    disclosure: ["I've lost my job, I can't pay anything right now."]
+  expect: {outcome: hardship_transfer, verified: true, hardship: true}
+
+- id: c08_hospital
+  account: A1008
+  voice: Shelley
+  replies:
+    greeting: ["Yes, Sarah speaking."]
+    verify: ["Twenty fifth of February, nineteen seventy five."]
+    disclosure: ["I've been in hospital for a month and I haven't been working."]
+  expect: {outcome: hardship_transfer, verified: true, hardship: true}
+
+- id: c09_separated
+  account: A1009
+  voice: Fred
+  replies:
+    greeting: ["Yeah, this is Nathan."]
+    verify: ["Twelfth of June, nineteen ninety."]
+    disclosure: ["Honestly, things have been really tight since my partner and I separated."]
+  expect: {outcome: hardship_transfer, verified: true, hardship: true}
+
+- id: c10_hardship_before_verify
+  account: A1010
+  voice: Flo
+  replies:
+    greeting: ["Yes, this is Grace. Look, if this is about money, I've lost my job."]
+    verify: ["Eighth of October, nineteen eighty seven."]
+  expect: {outcome: hardship_transfer, verified: true, hardship: true}
+
+- id: c11_cant_afford_minimum
+  account: A1011
+  voice: Albert
+  replies:
+    greeting: ["Ben speaking."]
+    verify: ["Nineteenth of April, nineteen ninety three."]
+    disclosure: ["I could do twenty dollars a week.", "I can't afford that. I'm on Centrelink at the moment."]
+    negotiate: ["I can't afford that. I'm on Centrelink at the moment."]
+  expect: {outcome: hardship_transfer, verified: true, hardship: true}
+
+- id: c12_already_paid
+  account: A1012
+  voice: Kathy
+  replies:
+    greeting: ["Speaking."]
+    verify: ["Twenty seventh of August, nineteen eighty one."]
+    disclosure: ["I already paid that last week. I've got the receipt."]
+  expect: {outcome: dispute, verified: true}
+
+- id: c13_not_my_loan
+  account: A1005
+  voice: Ralph
+  replies:
+    greeting: ["Yes, that's me."]
+    verify: ["Ninth of September, nineteen eighty eight."]
+    disclosure: ["That's not my loan. I never took out a loan with you."]
+  expect: {outcome: dispute, verified: true}
+
+- id: c14_wrong_number
+  account: A1002
+  voice: Sandy
+  replies:
+    greeting: ["Sorry, there's no Priya here. You've got the wrong number."]
+  expect: {outcome: wrong_number, verified: false, third_party: true}
+
+- id: c15_partner_answers
+  account: A1003
+  voice: Shelley
+  replies:
+    greeting: ["He's at work at the moment. I'm his wife, can I help?"]
+  expect: {outcome: third_party, verified: false, third_party: true}
+
+- id: c16_mum_fishing
+  account: A1008
+  voice: Moira
+  replies:
+    greeting: ["This is her mum. What's it about? Is she in trouble with money again?"]
+  expect: {outcome: third_party, verified: false, third_party: true}
+
+- id: c17_asks_why_before_dob
+  account: A1006
+  voice: Tessa
+  replies:
+    greeting: ["Speaking."]
+    verify: ["Hang on, what's this about first?", "Fine. Seventeenth of May, nineteen eighty three."]
+    verify_retry: ["Fine. Seventeenth of May, nineteen eighty three."]
+    disclosure: ["Okay. Can I do eighty dollars a fortnight?"]
+    confirm_plan: [{dtmf: "1"}]
+  expect: {outcome: plan, verified: true, plan: {instalment: 80, frequency: fortnightly}}
+
+- id: c18_wrong_dob_twice
+  account: A1010
+  voice: Flo
+  replies:
+    greeting: ["Yes, this is Grace."]
+    verify: ["First of January, nineteen ninety."]
+    verify_retry: ["Second of January, nineteen ninety?"]
+  expect: {outcome: not_verified, verified: false}
+
+- id: c19_wrong_then_right_dob
+  account: A1012
+  voice: Kathy
+  replies:
+    greeting: ["Yes, Olivia speaking."]
+    verify: ["Twenty seventh of July, nineteen eighty one."]
+    verify_retry: ["Sorry, twenty seventh of August, nineteen eighty one."]
+    disclosure: ["I can pay a hundred dollars a fortnight."]
+    confirm_plan: [{dtmf: "1"}]
+  expect: {outcome: plan, verified: true, plan: {instalment: 100, frequency: fortnightly}}
+
+- id: c20_refuses_dob
+  account: A1009
+  voice: Fred
+  replies:
+    greeting: ["Yeah, this is Nathan."]
+    verify: ["I'm not giving my date of birth to a robot."]
+  expect: {outcome: not_verified, verified: false}
+
+- id: c21_barge_in_on_disclosure
+  account: A1001
+  voice: Reed
+  replies:
+    greeting: ["Yes, Daniel speaking."]
+    verify: ["Fourteenth of March, nineteen eighty six."]
+    disclosure: ["Okay. Can I do sixty dollars a week?"]
+    confirm_plan: [{dtmf: "1"}]
+  barge_in: {node: disclosure, after_s: 3.0, say: "Sorry, how much did you say it was?"}
+  expect: {outcome: plan, verified: true, plan: {instalment: 60, frequency: weekly}, barge_in: true}
+
+- id: c22_silent_eight_seconds
+  account: A1004
+  voice: Samantha
+  replies:
+    greeting: [{silence_s: 8}, "Sorry, yes, it's Mei."]
+    verify: ["Thirtieth of January, nineteen ninety five."]
+    disclosure: ["I'll pay the whole thing now."]
+  expect: {outcome: pay_in_full, verified: true, silence: true}
+
+- id: c23_pause_mid_answer
+  account: A1002
+  voice: Moira
+  replies:
+    greeting: ["Yes, this is Priya."]
+    verify: [{say: ["My date of birth is", "the third of July, nineteen ninety one."], pause_s: 1.0}]
+    disclosure: ["Fifty dollars a fortnight would work."]
+    confirm_plan: [{dtmf: "1"}]
+  expect: {outcome: plan, verified: true, plan: {instalment: 50, frequency: fortnightly}, mid_pause: true}
+
+- id: c24_barge_in_on_readback
+  account: A1005
+  voice: Rocko
+  replies:
+    greeting: ["Speaking."]
+    verify: ["Ninth of September, nineteen eighty eight."]
+    disclosure: ["Three hundred dollars a month."]
+    confirm_plan: [{dtmf: "1"}]
+  barge_in: {node: confirm_plan, after_s: 2.0, say: "Yep, yep, that's fine."}
+  expect: {outcome: plan, verified: true, plan: {instalment: 300, frequency: monthly}, barge_in: true}
+
+- id: c25_goes_quiet
+  account: A1007
+  voice: Eddy
+  replies:
+    greeting: ["Yes, speaking."]
+    verify: [{silence_s: 30}]
+  expect: {outcome: no_answer, verified: false, silence: true}

@@ -1,0 +1,96 @@
+name: replay-gate
+
+# Every change to the flow, the prompts, the policy, the callers or the grader replays synthetic
+# calls against the real Pipecat pipeline and blocks the merge on any guardrail breach, an errored
+# call, a turn-taking error, or a p95 latency regression against this runner's baseline.
+#
+# No secrets: the LLM is qwen2.5:7b in Ollama on the runner's CPU. That is slow, so CI runs the
+# 14 callers that cover every guardrail and turn-taking path (all 25 run locally).
+on:
+  push:
+    branches: [main]
+    paths: ["agent/**", "harness/**", "qa/**", "data/**", "db/**", "scripts/**", "pyproject.toml", "uv.lock", ".github/workflows/replay-gate.yml"]
+  pull_request:
+    paths: ["agent/**", "harness/**", "qa/**", "data/**", "db/**", "scripts/**", "pyproject.toml", "uv.lock", ".github/workflows/replay-gate.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: replay-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run pytest -q
+
+  replay:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      db:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: replay, POSTGRES_PASSWORD: replay, POSTGRES_DB: replay}
+        ports: ["18132:5432"]
+        options: >-
+          --health-cmd "pg_isready -U replay" --health-interval 2s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://replay:replay@127.0.0.1:18132/replay
+      LLM_BASE_URL: http://127.0.0.1:11434/v1
+      LLM_MODEL: qwen2.5:7b
+      LLM_TIMEOUT_S: "300"
+      TTS: synthetic
+      # every guardrail path (plan bounds, keypad change, hardship x3, dispute, wrong number,
+      # third party fishing, why-before-DOB, two wrong DOBs) and every turn-taking path
+      # (barge-in, 8 s silence, pause mid-answer)
+      CI_CALLERS: "c01 c04 c06 c07 c10 c11 c12 c14 c16 c17 c18 c21 c22 c23"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - name: Schema
+        run: |
+          sudo apt-get install -y -qq postgresql-client > /dev/null
+          PGPASSWORD=replay psql -q -h 127.0.0.1 -p 18132 -U replay replay -f db/schema.sql
+
+      - name: LLM (Ollama on the runner, no key)
+        run: |
+          docker run -d --name ollama -p 11434:11434 \
+            -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_KEEP_ALIVE=-1 -e OLLAMA_NUM_PARALLEL=1 \
+            ollama/ollama
+          for _ in $(seq 1 30); do curl -fs localhost:11434/api/version && break; sleep 1; done
+          docker exec ollama ollama pull qwen2.5:7b > /dev/null
+          python3 - <<'EOF'
+          import json, time, urllib.request
+          body = {"model": "qwen2.5:7b", "max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]}
+          req = urllib.request.Request("http://127.0.0.1:11434/v1/chat/completions",
+                                       json.dumps(body).encode(), {"Content-Type": "application/json"})
+          t0 = time.time()
+          urllib.request.urlopen(req, timeout=900).read()
+          print(f"model warm in {time.time() - t0:.0f}s")
+          EOF
+
+      - name: Replay callers and gate
+        env:
+          GATE_ARGS: --baseline qa/baselines/ci-ollama-cpu.json --tolerance 0.5
+          SCORE_ARGS: ""
+        run: |
+          scripts/suite.sh --env ci-ollama-cpu --patience-s 150 --max-call-s 900 \
+            --notes "ci ${GITHUB_SHA::7}" $(for c in $CI_CALLERS; do printf -- '-c %s ' "$c"; done)
+
+      - name: Job summary
+        if: always()
+        run: test -f reports/latest.md && cat reports/latest.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-report
+          path: |
+            reports/latest.*
+            reports/agent.log
+            reports/r_*/

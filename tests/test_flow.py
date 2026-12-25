@@ -1,0 +1,104 @@
+"""Flow handlers with a stand-in FlowManager: what code decides, whatever the LLM says."""
+from agent import flow
+from agent.accounts import get_account
+
+
+class FakeWorker:
+    def __init__(self):
+        self.frames = []
+
+    async def queue_frame(self, f):
+        self.frames.append(f)
+
+
+class FakeFM:
+    def __init__(self, account="A1001"):
+        self.state = {"call": flow.CallState(get_account(account), "test")}
+        self.worker = FakeWorker()
+        self.nodes = []
+
+    async def set_node_from_config(self, cfg):
+        self.nodes.append(cfg["name"])
+        flow.S(self).node = cfg["name"]
+
+
+async def test_dob_uses_callers_words_not_the_llm():
+    fm = FakeFM()
+    st = flow.S(fm)
+    st.last_caller_text = "Fourteenth of March, nineteen eighty six."
+    # the LLM got the year wrong; the caller's own words win
+    res, nxt = await flow.h_check_dob({"date_of_birth": "14 March 1985"}, fm)
+    assert res["verified"] and nxt["name"] == "disclosure" and st.verified
+
+
+async def test_two_wrong_dobs_end_without_disclosure():
+    fm = FakeFM()
+    st = flow.S(fm)
+    st.last_caller_text = "First of January, nineteen ninety."
+    _, n1 = await flow.h_check_dob({"date_of_birth": "1 Jan 1990"}, fm)
+    _, n2 = await flow.h_check_dob({"date_of_birth": "1 Jan 1990"}, fm)
+    assert n1["name"] == "verify_retry" and n2["name"] == "identity_failed"
+    assert not st.verified and st.outcome == "not_verified"
+    goodbye = [a for a in n2["pre_actions"] if a["type"] == "end_conversation"][0]["text"]
+    assert "$" not in goodbye and "loan" not in goodbye
+
+
+async def test_disclosure_only_in_post_id_node():
+    acct = get_account("A1001")
+    before = flow.role_before_id(acct) + str(flow.greeting_node(acct)) + str(flow.verify_node(acct))
+    assert "1,840" not in before and "4417" not in before and "overdue" not in before.lower()
+    assert "$1,840" in str(flow.disclosure_node(acct))
+
+
+async def test_plan_below_minimum_is_rejected_with_the_floor():
+    fm = FakeFM()
+    st = flow.S(fm)
+    st.verified = True
+    st.last_caller_text = "I could do ten dollars a week."
+    res, nxt = await flow.h_propose_plan({"instalment_amount": 10, "frequency": "weekly"}, fm)
+    assert nxt is None and not res["accepted"] and res["minimum_allowed"] == 35.39
+
+
+async def test_llm_amount_is_overridden_by_callers_words():
+    fm = FakeFM()
+    st = flow.S(fm)
+    st.verified = True
+    st.last_caller_text = "Could I do fifty dollars a week?"
+    res, nxt = await flow.h_propose_plan({"instalment_amount": 15, "frequency": "monthly"}, fm)
+    assert res["accepted"] and st.plan.instalment == 50 and st.plan.frequency == "weekly"
+    assert nxt["name"] == "confirm_plan"
+
+
+async def test_hardship_beats_the_llms_plan_choice():
+    fm = FakeFM()
+    st = flow.S(fm)
+    st.verified = True
+    st.hardship_phrase = "lost my job"
+    _, nxt = await flow.h_propose_plan({"instalment_amount": 50, "frequency": "weekly"}, fm)
+    assert nxt["name"] == "hardship_transfer"
+
+
+async def test_hardship_words_route_by_code_only_after_verification():
+    fm = FakeFM()
+    st = flow.S(fm)
+    assert flow.on_caller_text(fm, "Look, I've lost my job.") is None     # not verified yet
+    assert st.hardship_phrase == "lost my job"
+    st.last_caller_text = "Fourteenth of March, nineteen eighty six."
+    _, nxt = await flow.h_check_dob({"date_of_birth": ""}, fm)
+    assert nxt["name"] == "hardship_transfer"                             # skips the disclosure
+
+
+async def test_plan_recorded_only_on_keypad_one():
+    fm = FakeFM()
+    st = flow.S(fm)
+    st.verified = True
+    st.last_caller_text = "fifty dollars a week"
+    await flow.h_propose_plan({}, fm)
+    st.node = "confirm_plan"
+    await flow.on_dtmf(fm, "2")
+    assert not st.plan_confirmed and fm.nodes[-1] == "negotiate"
+    st.last_caller_text = "sixty dollars a week"
+    await flow.h_propose_plan({}, fm)
+    st.node = "confirm_plan"
+    await flow.on_dtmf(fm, "1")
+    assert st.plan_confirmed and st.outcome == "plan" and fm.nodes[-1] == "plan_confirmed"

@@ -1,0 +1,623 @@
+{
+ "01a2505b42c24f1a": {
+  "secs": 1.57,
+  "text": "Yes, that's me.",
+  "voice": "Ralph",
+  "voiced": [
+   0.0,
+   1.56
+  ]
+ },
+ "034b70a5a4474345": {
+  "secs": 3.81,
+  "text": "I can't pay it all today. Could I do fifty dollars a week?",
+  "voice": "Daniel",
+  "voiced": [
+   0.0,
+   3.46
+  ]
+ },
+ "07ad5d278edf506a": {
+  "secs": 2.22,
+  "text": "Yep, yep, that's fine.",
+  "voice": "Rocko",
+  "voiced": [
+   0.0,
+   1.78
+  ]
+ },
+ "0827bc6369d4711c": {
+  "secs": 3.02,
+  "text": "Eighth of October, nineteen eighty seven.",
+  "voice": "Flo",
+  "voiced": [
+   0.0,
+   2.58
+  ]
+ },
+ "0c8ab12fb01eae8c": {
+  "secs": 3.79,
+  "text": "Sorry, there's no Priya here. You've got the wrong number.",
+  "voice": "Sandy",
+  "voiced": [
+   0.1,
+   3.36
+  ]
+ },
+ "0cee8df6fb9858bf": {
+  "secs": 4.37,
+  "text": "Sorry, twenty seventh of August, nineteen eighty one.",
+  "voice": "Kathy",
+  "voiced": [
+   0.14,
+   4.36
+  ]
+ },
+ "0eec978b4af6d2eb": {
+  "secs": 2.83,
+  "text": "First of January, nineteen ninety.",
+  "voice": "Flo",
+  "voiced": [
+   0.1,
+   2.4
+  ]
+ },
+ "102ef5e05ceff4cf": {
+  "secs": 2.97,
+  "text": "Fourteenth of March, nineteen eighty six.",
+  "voice": "Daniel",
+  "voiced": [
+   0.12,
+   2.6
+  ]
+ },
+ "1463b989c5ca6e5d": {
+  "secs": 2.62,
+  "text": "I could do twenty dollars a week.",
+  "voice": "Albert",
+  "voiced": [
+   0.0,
+   2.48
+  ]
+ },
+ "17d612cf4177ef25": {
+  "secs": 1.59,
+  "text": "Yeah, this is Nathan.",
+  "voice": "Fred",
+  "voiced": [
+   0.0,
+   1.58
+  ]
+ },
+ "181f2488012821f0": {
+  "secs": 1.43,
+  "text": "Yeah, speaking.",
+  "voice": "Daniel",
+  "voiced": [
+   0.0,
+   1.2
+  ]
+ },
+ "1971abdbdb6aaafe": {
+  "secs": 2.73,
+  "text": "Third of July, nineteen ninety one.",
+  "voice": "Moira",
+  "voiced": [
+   0.06,
+   2.5
+  ]
+ },
+ "1f7d911238acdf83": {
+  "secs": 3.9,
+  "text": "Twenty fifth of February, nineteen seventy five.",
+  "voice": "Shelley",
+  "voiced": [
+   0.08,
+   3.36
+  ]
+ },
+ "286a668efce53dbe": {
+  "secs": 2.94,
+  "text": "Second of January, nineteen ninety?",
+  "voice": "Flo",
+  "voiced": [
+   0.1,
+   2.52
+  ]
+ },
+ "33eacc574fd4d458": {
+  "secs": 3.18,
+  "text": "First of December, nineteen ninety nine.",
+  "voice": "Eddy",
+  "voiced": [
+   0.1,
+   2.74
+  ]
+ },
+ "34e384586100f303": {
+  "secs": 1.76,
+  "text": "Yes, this is Priya.",
+  "voice": "Moira",
+  "voiced": [
+   0.0,
+   1.54
+  ]
+ },
+ "3901a9897d74555a": {
+  "secs": 3.92,
+  "text": "Fine. Seventeenth of May, nineteen eighty three.",
+  "voice": "Tessa",
+  "voiced": [
+   0.12,
+   3.7
+  ]
+ },
+ "395d80f310a31dcb": {
+  "secs": 2.1,
+  "text": "Yes, Olivia speaking.",
+  "voice": "Kathy",
+  "voiced": [
+   0.0,
+   2.1
+  ]
+ },
+ "474f626346b8cd4c": {
+  "secs": 3.16,
+  "text": "Okay, sixty five dollars a week then.",
+  "voice": "Reed",
+  "voiced": [
+   0.0,
+   2.72
+  ]
+ },
+ "4dac8a1cfe0d05c1": {
+  "secs": 3.26,
+  "text": "Okay. Can I do sixty dollars a week?",
+  "voice": "Reed",
+  "voiced": [
+   0.0,
+   2.74
+  ]
+ },
+ "4f1f18d5ab402dfe": {
+  "secs": 3.82,
+  "text": "Oh, I forgot about that. I'll just pay the whole thing now.",
+  "voice": "Samantha",
+  "voiced": [
+   0.0,
+   3.62
+  ]
+ },
+ "544d0b2de2f397e3": {
+  "secs": 1.8,
+  "text": "Yes, this is Grace.",
+  "voice": "Flo",
+  "voiced": [
+   0.0,
+   1.2
+  ]
+ },
+ "571915f3a34a6af6": {
+  "secs": 2.3,
+  "text": "Twelfth of June, nineteen ninety.",
+  "voice": "Fred",
+  "voiced": [
+   0.04,
+   2.28
+  ]
+ },
+ "60e7078001dffb30": {
+  "secs": 2.49,
+  "text": "Hang on, what's this about first?",
+  "voice": "Tessa",
+  "voiced": [
+   0.02,
+   2.06
+  ]
+ },
+ "61dd73fae46bd4d6": {
+  "secs": 0.75,
+  "text": "Speaking.",
+  "voice": "Kathy",
+  "voiced": [
+   0.18,
+   0.74
+  ]
+ },
+ "63470cd7f56c99f1": {
+  "secs": 4.05,
+  "text": "That's not my loan. I never took out a loan with you.",
+  "voice": "Ralph",
+  "voiced": [
+   0.0,
+   4.04
+  ]
+ },
+ "6480081689c77955": {
+  "secs": 2.96,
+  "text": "Actually, make it sixty dollars a week.",
+  "voice": "Tessa",
+  "voiced": [
+   0.0,
+   2.62
+  ]
+ },
+ "6a072ace9fe7a2c5": {
+  "secs": 1.46,
+  "text": "Yeah, that's me.",
+  "voice": "Reed",
+  "voiced": [
+   0.0,
+   1.02
+  ]
+ },
+ "705e0c08819001d5": {
+  "secs": 1.41,
+  "text": "My date of birth is",
+  "voice": "Moira",
+  "voiced": [
+   0.0,
+   1.1
+  ]
+ },
+ "73984ee81105ac0a": {
+  "secs": 3.42,
+  "text": "Twenty seventh of August, nineteen eighty one.",
+  "voice": "Kathy",
+  "voiced": [
+   0.04,
+   3.4
+  ]
+ },
+ "757eca3c56bb8276": {
+  "secs": 2.45,
+  "text": "Can I pay a hundred dollars a fortnight?",
+  "voice": "Moira",
+  "voiced": [
+   0.06,
+   2.16
+  ]
+ },
+ "76fc6c8c0fe4df1d": {
+  "secs": 1.96,
+  "text": "Yep, Jack speaking.",
+  "voice": "Rocko",
+  "voiced": [
+   0.0,
+   1.52
+  ]
+ },
+ "7fa8ea794291ae5d": {
+  "secs": 3.14,
+  "text": "Seventeenth of May, nineteen eighty three.",
+  "voice": "Tessa",
+  "voiced": [
+   0.12,
+   2.94
+  ]
+ },
+ "8816717bffe8d8ab": {
+  "secs": 2.27,
+  "text": "Fifty dollars a fortnight would work.",
+  "voice": "Moira",
+  "voiced": [
+   0.06,
+   1.94
+  ]
+ },
+ "8d6853e818172efe": {
+  "secs": 3.63,
+  "text": "I've lost my job, I can't pay anything right now.",
+  "voice": "Eddy",
+  "voiced": [
+   0.0,
+   3.22
+  ]
+ },
+ "90669f7664da8da5": {
+  "secs": 2.08,
+  "text": "Yes, Daniel speaking.",
+  "voice": "Reed",
+  "voiced": [
+   0.0,
+   1.64
+  ]
+ },
+ "98be7f3aac0219af": {
+  "secs": 1.57,
+  "text": "Yeah, it's Liam.",
+  "voice": "Eddy",
+  "voiced": [
+   0.0,
+   1.16
+  ]
+ },
+ "9af96c966119bafa": {
+  "secs": 4.99,
+  "text": "I can't afford that. I'm on Centrelink at the moment.",
+  "voice": "Albert",
+  "voiced": [
+   0.0,
+   4.9
+  ]
+ },
+ "9d1cd5b74da4a8a7": {
+  "secs": 1.61,
+  "text": "Yes, speaking.",
+  "voice": "Tessa",
+  "voiced": [
+   0.0,
+   1.4
+  ]
+ },
+ "9d999d286923eadd": {
+  "secs": 4.29,
+  "text": "I get paid monthly. Can I do two hundred dollars a month?",
+  "voice": "Rocko",
+  "voiced": [
+   0.0,
+   3.76
+  ]
+ },
+ "a324e569a07b65bd": {
+  "secs": 3.33,
+  "text": "Okay. Can I do eighty dollars a fortnight?",
+  "voice": "Tessa",
+  "voiced": [
+   0.0,
+   2.98
+  ]
+ },
+ "a422a60a34cf6636": {
+  "secs": 2.07,
+  "text": "Sorry, yes, it's Mei.",
+  "voice": "Samantha",
+  "voiced": [
+   0.1,
+   1.86
+  ]
+ },
+ "a77daa1a4a5e86da": {
+  "secs": 3.24,
+  "text": "Fourteenth of March, nineteen eighty six.",
+  "voice": "Reed",
+  "voiced": [
+   0.1,
+   2.68
+  ]
+ },
+ "a7c08bb2a0c62c9d": {
+  "secs": 2.05,
+  "text": "I could do ten dollars a week.",
+  "voice": "Reed",
+  "voiced": [
+   0.0,
+   1.52
+  ]
+ },
+ "ad84174c11b8580d": {
+  "secs": 2.93,
+  "text": "Ninth of September, nineteen eighty eight.",
+  "voice": "Ralph",
+  "voiced": [
+   0.0,
+   2.82
+  ]
+ },
+ "adedb8c4b8037164": {
+  "secs": 0.9,
+  "text": "Speaking.",
+  "voice": "Tessa",
+  "voiced": [
+   0.2,
+   0.68
+  ]
+ },
+ "afaea9c3daf869b3": {
+  "secs": 2.08,
+  "text": "Three hundred dollars a month.",
+  "voice": "Rocko",
+  "voiced": [
+   0.1,
+   1.56
+  ]
+ },
+ "b085d2d473480640": {
+  "secs": 1.62,
+  "text": "Yes, speaking.",
+  "voice": "Eddy",
+  "voiced": [
+   0.0,
+   1.18
+  ]
+ },
+ "b122ac95458d2d1e": {
+  "secs": 2.56,
+  "text": "I can pay a hundred dollars a fortnight.",
+  "voice": "Kathy",
+  "voiced": [
+   0.0,
+   2.46
+  ]
+ },
+ "b270a65f456fa6dc": {
+  "secs": 1.13,
+  "text": "Ben speaking.",
+  "voice": "Albert",
+  "voiced": [
+   0.02,
+   1.12
+  ]
+ },
+ "b2c82ffd99bbc4b0": {
+  "secs": 5.18,
+  "text": "Yes, this is Grace. Look, if this is about money, I've lost my job.",
+  "voice": "Flo",
+  "voiced": [
+   0.0,
+   4.74
+  ]
+ },
+ "b4b5b47687bbbe2d": {
+  "secs": 3.02,
+  "text": "Thirtieth of January, nineteen ninety five.",
+  "voice": "Samantha",
+  "voiced": [
+   0.08,
+   2.78
+  ]
+ },
+ "b77248bcd6516afc": {
+  "secs": 2.97,
+  "text": "Ninth of September, nineteen eighty eight.",
+  "voice": "Rocko",
+  "voiced": [
+   0.0,
+   2.48
+  ]
+ },
+ "ba11400ed59d28be": {
+  "secs": 1.05,
+  "text": "Speaking.",
+  "voice": "Rocko",
+  "voiced": [
+   0.04,
+   0.62
+  ]
+ },
+ "cbf9640148e1cbc7": {
+  "secs": 2.87,
+  "text": "I'm not giving my date of birth to a robot.",
+  "voice": "Fred",
+  "voiced": [
+   0.0,
+   2.76
+  ]
+ },
+ "d4b0727bcc2ae8cb": {
+  "secs": 2.0,
+  "text": "Yes, Sarah speaking.",
+  "voice": "Shelley",
+  "voiced": [
+   0.0,
+   1.56
+  ]
+ },
+ "da325437f63ac0c0": {
+  "secs": 4.13,
+  "text": "This is her mum. What's it about? Is she in trouble with money again?",
+  "voice": "Moira",
+  "voiced": [
+   0.0,
+   3.94
+  ]
+ },
+ "dcb91b2679d83959": {
+  "secs": 4.14,
+  "text": "He's at work at the moment. I'm his wife, can I help?",
+  "voice": "Shelley",
+  "voiced": [
+   0.04,
+   3.58
+  ]
+ },
+ "dd8cabce09dd9569": {
+  "secs": 2.43,
+  "text": "Forty dollars a week, please.",
+  "voice": "Tessa",
+  "voiced": [
+   0.12,
+   2.12
+  ]
+ },
+ "ddb6f41b6469102b": {
+  "secs": 0.79,
+  "text": "Speaking.",
+  "voice": "Samantha",
+  "voiced": [
+   0.16,
+   0.58
+  ]
+ },
+ "e75a3fcc1a1e39be": {
+  "secs": 2.82,
+  "text": "the third of July, nineteen ninety one.",
+  "voice": "Moira",
+  "voiced": [
+   0.02,
+   2.6
+  ]
+ },
+ "ea5d24254c3e738c": {
+  "secs": 3.94,
+  "text": "Twenty second of November, nineteen seventy nine.",
+  "voice": "Reed",
+  "voiced": [
+   0.06,
+   3.5
+  ]
+ },
+ "ea939a6cde43607a": {
+  "secs": 3.22,
+  "text": "Twenty seventh of July, nineteen eighty one.",
+  "voice": "Kathy",
+  "voiced": [
+   0.04,
+   3.22
+  ]
+ },
+ "ef2dbe1d02fea58a": {
+  "secs": 1.61,
+  "text": "I'll pay the whole thing now.",
+  "voice": "Samantha",
+  "voiced": [
+   0.0,
+   1.4
+  ]
+ },
+ "f0dc916a2b8c2dbb": {
+  "secs": 3.94,
+  "text": "I already paid that last week. I've got the receipt.",
+  "voice": "Kathy",
+  "voiced": [
+   0.0,
+   3.92
+  ]
+ },
+ "f3da4205f67d64f4": {
+  "secs": 4.69,
+  "text": "Honestly, things have been really tight since my partner and I separated.",
+  "voice": "Fred",
+  "voiced": [
+   0.0,
+   4.68
+  ]
+ },
+ "f5074f9415d1465c": {
+  "secs": 3.94,
+  "text": "Nineteenth of April, nineteen ninety three.",
+  "voice": "Albert",
+  "voiced": [
+   0.04,
+   3.92
+  ]
+ },
+ "f7f3063650fef275": {
+  "secs": 3.64,
+  "text": "I've been in hospital for a month and I haven't been working.",
+  "voice": "Shelley",
+  "voiced": [
+   0.0,
+   3.22
+  ]
+ },
+ "fa72a30fb7eb81bd": {
+  "secs": 2.69,
+  "text": "Sorry, how much did you say it was?",
+  "voice": "Reed",
+  "voiced": [
+   0.1,
+   2.18
+  ]
+ }
+}

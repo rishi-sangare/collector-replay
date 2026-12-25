@@ -1,0 +1,178 @@
+"""One collections call: a Pipecat pipeline driven by the Flows graph in agent/flow.py.
+
+    phone leg (WebSocket, 8 kHz PCM) -> keypad -> STT -> caller words -> user aggregator
+      (Silero VAD + Smart Turn v3, idle timer) -> LLM (OpenAI-compatible, local) -> TTS
+      (disclosure guard on every line) -> phone leg -> assistant aggregator
+
+In production the first and last stages would be Pipecat's SIPTransport (or a carrier
+serializer); everything between them is unchanged.
+"""
+import asyncio
+import time
+
+from loguru import logger
+
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
+from pipecat.flows import FlowManager
+from pipecat.frames.frames import (
+    EndFrame,
+    Frame,
+    InputDTMFFrame,
+    OutputTransportMessageUrgentFrame,
+    TranscriptionFrame,
+    TTSSpeakFrame,
+)
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+from pipecat.workers.runner import WorkerRunner
+
+from agent import flow, policy
+from agent.accounts import get_account
+from agent.config import get_settings
+from agent.serializer import ReplaySerializer
+from agent.services import OracleSTTService, make_tts
+from agent.trace import TraceObserver
+
+TRACES: dict[str, dict] = {}
+
+
+class Keypad(FrameProcessor):
+    """DTMF from the phone leg goes to the flow; it never reaches the LLM."""
+
+    def __init__(self):
+        super().__init__()
+        self.fm: FlowManager | None = None
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, InputDTMFFrame) and self.fm:
+            self.create_task(flow.on_dtmf(self.fm, frame.button.value))
+            return
+        await self.push_frame(frame, direction)
+
+
+class CallerWords(FrameProcessor):
+    """Each final transcript: remember it, and let code take the turn when hardship is said."""
+
+    def __init__(self):
+        super().__init__()
+        self.fm: FlowManager | None = None
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, TranscriptionFrame) and self.fm and direction == FrameDirection.DOWNSTREAM:
+            node = flow.on_caller_text(self.fm, frame.text)
+            if node is not None:
+                self.create_task(self.fm.set_node_from_config(node))
+                return   # the hardship node speaks; the LLM does not answer this turn
+        await self.push_frame(frame, direction)
+
+
+async def run_call(websocket, call_id: str, account_id: str):
+    s = get_settings()
+    t0 = time.monotonic()
+    acct = get_account(account_id)
+    state = flow.CallState(acct, call_id, t0)
+    trace = TraceObserver(t0)
+    TRACES[call_id] = {"call_id": call_id, "account_id": account_id, "state": state,
+                       "trace": trace, "done": False, "llm_model": s.llm_model}
+
+    transport = FastAPIWebsocketTransport(websocket, FastAPIWebsocketParams(
+        audio_in_enabled=True, audio_out_enabled=True, add_wav_header=False,
+        serializer=ReplaySerializer()))
+
+    stt = OracleSTTService(delay_ms=s.oracle_stt_ms)
+
+    async def disclosure_guard(text: str, _type) -> str:
+        """Last check before anything is spoken: no debt talk before identity passes."""
+        if not state.verified and (hit := policy.disclosure_hit(text)):
+            state.event("guard_blocked", text=text, hit=hit)
+            text = policy.SAFE_PRE_ID_LINE
+        state.event("spoken", text=text, node=state.node, verified=state.verified)
+        return text
+
+    tts = make_tts(s.tts, s.synthetic_tts_ttfb_ms, text_transforms=[("*", disclosure_guard)])
+    llm = OpenAILLMService(
+        api_key=s.llm_api_key, base_url=s.llm_base_url,
+        settings=OpenAILLMService.Settings(model=s.llm_model, temperature=0, seed=7, max_tokens=160))
+
+    context = LLMContext()
+    pair = LLMContextAggregatorPair(context, user_params=LLMUserAggregatorParams(
+        vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=s.vad_stop_secs)),
+        user_idle_timeout=s.user_idle_timeout_s))
+    user_agg, assistant_agg = pair.user(), pair.assistant()
+
+    keypad, words = Keypad(), CallerWords()
+    pipeline = Pipeline([transport.input(), keypad, stt, words, user_agg, llm, tts,
+                         transport.output(), assistant_agg])
+    worker = PipelineWorker(pipeline, params=PipelineParams(
+        audio_in_sample_rate=8000, audio_out_sample_rate=8000, enable_metrics=True),
+        observers=[trace], enable_rtvi=False)
+    fm = FlowManager(llm=llm, context_aggregator=pair, worker=worker, transport=transport)
+    fm.state["call"] = state
+    keypad.fm = words.fm = fm
+
+    idle = {"n": 0}
+
+    @user_agg.event_handler("on_user_turn_started")
+    async def on_turn(_agg, *_a):
+        idle["n"] = 0
+
+    @user_agg.event_handler("on_user_turn_idle")
+    async def on_idle(_agg, *_a):
+        idle["n"] += 1
+        state.event("idle", n=idle["n"], node=state.node)
+        if state.node in ("hardship_transfer",) or state.outcome:
+            return
+        if idle["n"] == 1:
+            line = ("To confirm the plan, press 1. To change it, press 2."
+                    if state.node == "confirm_plan" else "Sorry, are you still there?")
+            await worker.queue_frame(TTSSpeakFrame(line))
+        else:
+            state.outcome = state.outcome or "no_answer"
+            await worker.queue_frames([TTSSpeakFrame(
+                "I'll try you again another time. Goodbye."), EndFrame()])
+
+    @transport.event_handler("on_client_connected")
+    async def on_connected(_t, _ws):
+        await fm.initialize(flow.greeting_node(acct))
+
+    @transport.event_handler("on_client_disconnected")
+    async def on_disconnected(_t, _ws):
+        await worker.cancel()
+
+    runner = WorkerRunner(handle_sigint=False)
+    await runner.add_workers(worker)
+    try:
+        await runner.run()
+    except Exception as e:  # recorded so the grader counts it as an errored call
+        logger.exception(f"[{call_id}] pipeline failed")
+        state.event("error", error=str(e)[:300])
+    finally:
+        TRACES[call_id]["done"] = True
+
+
+def trace_json(call_id: str) -> dict | None:
+    t = TRACES.get(call_id)
+    if not t:
+        return None
+    st: flow.CallState = t["state"]
+    plan = st.plan
+    return {
+        "call_id": call_id, "account_id": t["account_id"], "done": t["done"],
+        "llm_model": t["llm_model"],
+        "outcome": st.outcome, "verified": st.verified, "hardship_phrase": st.hardship_phrase,
+        "hardship_routed": st.hardship_routed, "plan_confirmed": st.plan_confirmed,
+        "plan": None if not plan else {"instalment": plan.instalment, "frequency": plan.frequency,
+                                       "start": str(plan.start), "payments": plan.payments},
+        "events": sorted(st.events + t["trace"].events, key=lambda e: e["t"]),
+    }

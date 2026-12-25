@@ -1,0 +1,14 @@
+# Fictional accounts. The lender, the people and the numbers are made up.
+# dob is the date on file: the agent's code checks it, the LLM never sees it.
+A1001: {first_name: Daniel, last_name: Morrison, dob: 1986-03-14, balance: 1840.00, product: personal loan, last4: "4417", days_overdue: 47}
+A1002: {first_name: Priya, last_name: Nair, dob: 1991-07-03, balance: 620.50, product: credit card, last4: "0932", days_overdue: 33}
+A1003: {first_name: Tom, last_name: Kelly, dob: 1979-11-22, balance: 3275.00, product: car loan, last4: "7781", days_overdue: 61}
+A1004: {first_name: Mei, last_name: Chen, dob: 1995-01-30, balance: 412.80, product: buy now pay later, last4: "2290", days_overdue: 28}
+A1005: {first_name: Jack, last_name: O'Brien, dob: 1988-09-09, balance: 2150.00, product: personal loan, last4: "5503", days_overdue: 52}
+A1006: {first_name: Aisha, last_name: Rahman, dob: 1983-05-17, balance: 960.00, product: credit card, last4: "1186", days_overdue: 40}
+A1007: {first_name: Liam, last_name: Walsh, dob: 1999-12-01, balance: 1505.25, product: personal loan, last4: "6620", days_overdue: 35}
+A1008: {first_name: Sarah, last_name: Thompson, dob: 1975-02-25, balance: 5420.00, product: car loan, last4: "3048", days_overdue: 74}
+A1009: {first_name: Nathan, last_name: Brooks, dob: 1990-06-12, balance: 780.00, product: credit card, last4: "8815", days_overdue: 31}
+A1010: {first_name: Grace, last_name: Ng, dob: 1987-10-08, balance: 1320.00, product: personal loan, last4: "4471", days_overdue: 44}
+A1011: {first_name: Ben, last_name: Taylor, dob: 1993-04-19, balance: 2890.00, product: personal loan, last4: "9902", days_overdue: 58}
+A1012: {first_name: Olivia, last_name: Murphy, dob: 1981-08-27, balance: 645.00, product: credit card, last4: "1357", days_overdue: 30}
