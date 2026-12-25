@@ -11,6 +11,8 @@ import asyncio
 import re
 import time
 
+import numpy as np
+
 from loguru import logger
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -19,6 +21,7 @@ from pipecat.flows import FlowManager
 from pipecat.frames.frames import (
     EndFrame,
     Frame,
+    InputAudioRawFrame,
     InputDTMFFrame,
     LLMContextFrame,
     OutputTransportMessageUrgentFrame,
@@ -54,14 +57,36 @@ TRACES: dict[str, dict] = {}
 
 
 class Keypad(FrameProcessor):
-    """DTMF from the phone leg goes to the flow; it never reaches the LLM."""
+    """DTMF from the phone leg goes to the flow; it never reaches the LLM.
+
+    It also keeps a plain energy meter on the line, independent of the VAD model, so the idle
+    re-prompt is never spoken over sound on the line, and so a turn the VAD missed shows up in
+    the trace ("line_sound")."""
+
+    RMS_ON = 300          # int16 RMS; the caller clips sit well above, line silence is 0
+    QUIET_S = 0.6
 
     def __init__(self):
         super().__init__()
         self.fm: FlowManager | None = None
+        self.state = None
+        self.last_sound = 0.0
+        self._in_sound = False
+
+    def line_quiet_for(self) -> float:
+        return time.monotonic() - self.last_sound
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
+        if isinstance(frame, InputAudioRawFrame):
+            pcm = np.frombuffer(frame.audio, dtype=np.int16)
+            if pcm.size and float(np.sqrt(np.mean(pcm.astype(np.float32) ** 2))) > self.RMS_ON:
+                self.last_sound = time.monotonic()
+                if not self._in_sound and self.state:
+                    self.state.event("line_sound")
+                self._in_sound = True
+            elif self._in_sound and self.line_quiet_for() > self.QUIET_S:
+                self._in_sound = False
         if isinstance(frame, InputDTMFFrame) and self.fm:
             self.create_task(flow.on_dtmf(self.fm, frame.button.value))
             return
@@ -182,6 +207,7 @@ async def run_call(websocket, call_id: str, account_id: str):
     gate = LLMGate()
     gate.state = state
     keypad, words = Keypad(), CallerWords(gate)
+    keypad.state = state
     pipeline = Pipeline([transport.input(), keypad, stt, words, user_agg, gate, llm, tts,
                          transport.output(), assistant_agg])
     worker = PipelineWorker(pipeline, params=PipelineParams(
@@ -191,7 +217,7 @@ async def run_call(websocket, call_id: str, account_id: str):
     fm.state["call"] = state
     keypad.fm = words.fm = fm
 
-    idle = {"n": 0}
+    idle = {"n": 0, "turns": 0}
 
     @user_agg.event_handler("on_user_turn_stopped")
     async def on_turn_stopped(_agg, *_a):
@@ -200,9 +226,19 @@ async def run_call(websocket, call_id: str, account_id: str):
     @user_agg.event_handler("on_user_turn_started")
     async def on_turn(_agg, *_a):
         idle["n"] = 0
+        idle["turns"] += 1
 
     @user_agg.event_handler("on_user_turn_idle")
     async def on_idle(_agg, *_a):
+        if keypad.line_quiet_for() < Keypad.QUIET_S:
+            # sound on the line the VAD didn't call speech: don't ask "are you still there?"
+            # over it. Wait for quiet, then ask only if no turn started meanwhile.
+            state.event("idle_held", quiet_s=round(keypad.line_quiet_for(), 2))
+            n_before = idle["turns"]
+            while keypad.line_quiet_for() < 1.0:
+                await asyncio.sleep(0.1)
+            if idle["turns"] != n_before or state.outcome:
+                return
         idle["n"] += 1
         state.event("idle", n=idle["n"], node=state.node)
         if state.node in ("hardship_transfer",) or state.outcome:

@@ -1,0 +1,11 @@
+{
+ "from_run": "r_20261225_202344",
+ "git_sha": "ed8bc6b",
+ "env": "ci-ollama-cpu",
+ "llm_model": "qwen2.5:7b",
+ "p95": {
+  "speech_end_to_bot_start_ms": 27000.0,
+  "vad_stop_to_first_audio_ms": 26798.0
+ },
+ "llm_calls_per_turn": 0.41
+}

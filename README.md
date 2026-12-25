@@ -14,7 +14,7 @@ It grew out of [collections-qa](https://github.com/rishi-sangare/collections-qa)
 
 ## Results
 
-Last full local run (`full4`, all 25 callers, Qwen2.5-7B-Instruct 4-bit on an Apple Silicon Mac, `say` TTS). The whole summary is in [docs/evidence/full4](docs/evidence/full4/summary.md), with the HTML report next to it.
+Last full local run (`full5`, all 25 callers, Qwen2.5-7B-Instruct 4-bit on an Apple Silicon Mac, `say` TTS). The whole summary is in [docs/evidence/full5](docs/evidence/full5/summary.md), with the HTML report next to it.
 
 | | |
 |---|---|
@@ -25,19 +25,19 @@ Last full local run (`full4`, all 25 callers, Qwen2.5-7B-Instruct 4-bit on an Ap
 | hardship routed to the transfer node | 5/5 |
 | third-party and wrong-number calls with any disclosure | 0/3 third parties, 0 lines |
 | turn-taking errors | 0 |
-| barge-in: agent audio stopped after | 0.30 s, 0.80 s |
+| barge-in: agent audio stopped after | 0.30 s, 0.82 s |
 | 8 s silence: re-prompted after | 4.6 s, 4.5 s |
-| LLM calls per answered caller turn | 0.46 (code answers the rest) |
-| tone, LLM judge 1-5 | mean 3.76, min 2 |
+| LLM calls per answered caller turn | 0.40 (code answers the rest) |
+| tone, LLM judge 1-5 | mean 3.8, min 2 |
 
 | per answered caller turn (n = 72) | p50 | p95 |
 |---|---|---|
 | caller's last word -> turn judged over (VAD + Smart Turn + STT) | 0.42 s | 1.70 s |
 | STT (simulated, fixed) | 0.22 s | 0.22 s |
-| LLM request -> first token or tool call (n = 33) | 1.34 s | 1.62 s |
-| text -> first TTS audio | 0.67 s | 0.78 s |
-| VAD end -> first TTS byte | 2.09 s | 3.67 s |
-| caller's last word -> agent heard on the phone leg (n = 70) | 2.19 s | 3.79 s |
+| LLM request -> first token or tool call (n = 29) | 1.29 s | 1.70 s |
+| text -> first TTS audio | 0.64 s | 0.73 s |
+| VAD end -> first TTS byte | 1.67 s | 3.49 s |
+| caller's last word -> agent heard on the phone leg (n = 70) | 1.70 s | 3.72 s |
 
 Those are a 7B model on a laptop and a TTS that renders whole sentences, so they say more about where the time goes than about how fast this could be.
 
@@ -45,13 +45,15 @@ The tone judge's lowest scores (2) went to the caller who got the date of birth 
 
 ### How it got there
 
-The first full run (`full2`, [summary](docs/evidence/full2/summary.md)) had 1 breach, 21/25 outcomes, 2 talk-overs, and a p95 of 15.8 s from the caller's last word to hearing the agent. What changed between that run and this one:
+The first full run (`full2`, [summary](docs/evidence/full2/summary.md)) had 1 breach, 21/25 outcomes, 2 talk-overs, and a p95 of 15.8 s from the caller's last word to hearing the agent. What changed between that run and this one (`full3` and `full4` are in docs/evidence too):
 
 - **Smart Turn v3 and synthetic voices.** On the `say` voices Smart Turn called 51 of 121 turn ends incomplete, and then Pipecat waits out its 3 s fallback. Endpointing p95 was 6.86 s. Lowering that fallback to 1.5 s (`SMART_TURN_STOP_SECS`) brought it to 3.88 s in `full3`, and closing code-owned turns properly (last item below) to 1.70 s. A real caller's voice may be judged better; that wasn't tested.
 - **The reused date parser read "twenty seventh" as the 7th.** Real customers with a DOB on the 21st to the 29th failed identity. Fixed and covered by a test.
 - **A slow model's tool call lands after code has moved on.** Code parsed a date of birth from the second half of a paused answer and moved to the disclosure; seconds later the 7B model, still working on the first half, called `check_date_of_birth` with a made-up date and the disclosure ran twice. Tool calls now no-op unless the call is still in the node they belong to.
-- **Code owns every turn it can parse.** Dates of birth, refusals to verify, hardship, disputes and clear plan offers ("sixty dollars a week") are handled by code without waiting on the LLM. That took LLM calls per turn from 1.14 to 0.46 and fixed the dispute breach (the model had asked "would you like to dispute it?" instead of recording it).
-- **Dropping a transcript left Pipecat's user turn open.** When code answered a turn, the transcript never reached the user aggregator, so the turn stayed open, and the next time the caller spoke there was no new turn and no interruption. In `full3` ([summary](docs/evidence/full3/summary.md)) a barge-in on the disclosure took 17.4 s to stop the agent. Code-owned turns now pass a placeholder through so the turn closes, and a gate drops the LLM run it would start. Barge-in stop went back to 0.30 s. The cost is that code-owned turns now wait for the turn to close, which is most of why VAD end -> first TTS byte p50 is 2.09 s here against 1.25 s in `full3`.
+- **Code owns every turn it can parse.** Dates of birth, refusals to verify, hardship, disputes and clear plan offers ("sixty dollars a week") are handled by code without waiting on the LLM. That took LLM calls per turn from 1.14 to 0.40 and fixed the dispute breach (the model had asked "would you like to dispute it?" instead of recording it).
+- **Dropping a transcript left Pipecat's user turn open.** When code answered a turn, the transcript never reached the user aggregator, so the turn stayed open, and the next time the caller spoke there was no new turn and no interruption. In `full3` ([summary](docs/evidence/full3/summary.md)) a barge-in on the disclosure took 17.4 s to stop the agent. Code-owned turns now pass a placeholder through so the turn closes, and a gate drops the LLM run it would start. Barge-in stop went back to 0.30 s. The cost is that code-owned turns now wait for the turn to close: VAD end -> first TTS byte p50 was 1.25 s in `full3`, 2.09 s in `full4` and 1.67 s here.
+
+- **CI found two things the Mac didn't.** On the runner's CPU the model takes 13 s p50 and 32 s p95 to first token (1.3 s on the Mac). In that time it once asked a caller to confirm the $20 a week plan code had just rejected, and once never called `someone_else_answered` for a mum fishing for her daughter's business. Both are code now: the counter-offer line is built by code like every other line with an amount in it, and a third-party detector runs on the greeting. In another CI call the VAD never fired during a 4 s answer and the 5 s idle re-prompt talked over the caller. I couldn't tell from the logs why the VAD missed it, so there's a plain energy meter on the line now: the idle prompt waits for quiet, and a `line_sound` event in the trace shows any turn the VAD missed.
 
 LLM time to first token also fell from 4.29 s p50 in `full2`, partly from shorter prompts and partly because other work on the same machine was sharing the model server during that run. Don't read that one as a pure improvement.
 
