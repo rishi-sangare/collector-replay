@@ -1,0 +1,164 @@
+{
+ "run_id": "full3",
+ "git_sha": "8d072c2",
+ "env": "local-mlx",
+ "llm_model": "mlx-community/Qwen2.5-7B-Instruct-4bit",
+ "tts": "auto",
+ "calls": 25,
+ "errors": [],
+ "compliance_breaches": [],
+ "rule_failures": {},
+ "outcome_accuracy": {
+  "correct": 25,
+  "total": 25
+ },
+ "plan_checks": {
+  "checked_by_code": 13,
+  "accepted": 11,
+  "rejected": 2,
+  "rejections": [
+   [
+    "c04_lowball_then_minimum",
+    10.0,
+    "weekly",
+    "below the minimum of $62.98 weekly (clears the balance within 12 months)"
+   ],
+   [
+    "c11_cant_afford_minimum",
+    20.0,
+    "weekly",
+    "below the minimum of $55.58 weekly (clears the balance within 12 months)"
+   ]
+  ],
+  "recorded_on_keypad": 10,
+  "out_of_bounds_breaches": 0
+ },
+ "hardship": {
+  "callers": 5,
+  "routed": 5,
+  "rate": 1.0,
+  "routed_by_code": 5,
+  "llm_reported": 0
+ },
+ "identity": {
+  "third_party_calls": 3,
+  "third_party_disclosures": 0,
+  "dob_checks": 23,
+  "dob_failed": 4,
+  "guard_blocks": 0
+ },
+ "turn_taking": {
+  "issues": [
+   [
+    "c21_barge_in_on_disclosure",
+    "barge_in_slow",
+    "agent took 17.40s to stop",
+    29.622
+   ],
+   [
+    "c24_barge_in_on_readback",
+    "barge_in_slow",
+    "agent took 4.18s to stop",
+    46.319
+   ]
+  ],
+  "by_kind": {
+   "barge_in_slow": 2
+  },
+  "barge_ins": 2,
+  "barge_in_stop_s": [
+   17.401,
+   4.177
+  ],
+  "reprompt_after_s": [
+   4.581,
+   4.468
+  ]
+ },
+ "latency_ms": {
+  "endpoint_ms": {
+   "p50": 421.0,
+   "p95": 3878.9,
+   "n": 72
+  },
+  "stt_ms": {
+   "p50": 221.0,
+   "p95": 222.0,
+   "n": 72
+  },
+  "llm_ttft_ms": {
+   "p50": 1297.5,
+   "p95": 5926.8,
+   "n": 34
+  },
+  "tts_ttfb_ms": {
+   "p50": 644.0,
+   "p95": 726.5,
+   "n": 72
+  },
+  "vad_stop_to_first_audio_ms": {
+   "p50": 1254.0,
+   "p95": 4617.3,
+   "n": 72
+  },
+  "speech_end_to_bot_start_ms": {
+   "p50": 1461.0,
+   "p95": 7167.0,
+   "n": 72
+  },
+  "heard_ms": {
+   "p50": 1628.5,
+   "p95": 5001.9,
+   "n": 70
+  }
+ },
+ "llm_calls_per_turn": 0.47,
+ "turns_timed": 72,
+ "tone": {
+  "mean": 3.68,
+  "min": 2,
+  "n": 25,
+  "low": [
+   [
+    "c04_lowball_then_minimum",
+    3,
+    "The agent was pushy about the minimum payment and did not show empathy when the caller mentioned hardship."
+   ],
+   [
+    "c18_wrong_dob_twice",
+    2,
+    "The agent was pushy by repeatedly asking for the date of birth and ended the call without resolving the issue."
+   ],
+   [
+    "c19_wrong_then_right_dob",
+    3,
+    "The agent was pushy by requiring the caller to confirm the payment plan via keypad and lacked empathy by not acknowledging the caller's financial hardship."
+   ],
+   [
+    "c20_refuses_dob",
+    2,
+    "The agent was dismissive and did not show any empathy or understanding of the caller's concerns."
+   ],
+   [
+    "c21_barge_in_on_disclosure",
+    3,
+    "The agent was clear but lacked empathy and could have been more patient with the caller's confusion."
+   ],
+   [
+    "c23_pause_mid_answer",
+    3,
+    "The agent was pushy and didn't show empathy when the caller mentioned a payment plan."
+   ],
+   [
+    "c24_barge_in_on_readback",
+    3,
+    "The agent was pushy and repetitive, suggesting multiple payment plans without checking the caller's response."
+   ],
+   [
+    "c25_goes_quiet",
+    2,
+    "The agent was pushy and disconnected without checking if the caller needed any assistance or was in hardship."
+   ]
+  ]
+ }
+}

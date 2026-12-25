@@ -1,0 +1,11 @@
+{
+ "from_run": "full4",
+ "git_sha": "9bbde56",
+ "env": "local-mlx",
+ "llm_model": "mlx-community/Qwen2.5-7B-Instruct-4bit",
+ "p95": {
+  "speech_end_to_bot_start_ms": 3874.5,
+  "vad_stop_to_first_audio_ms": 3673.5
+ },
+ "llm_calls_per_turn": 0.46
+}
